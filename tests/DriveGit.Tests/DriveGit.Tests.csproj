@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\DriveGit.Core\DriveGit.Core.csproj" />
+    <ProjectReference Include="..\..\src\DriveGit.Drive\DriveGit.Drive.csproj" />
   </ItemGroup>
 
 </Project>

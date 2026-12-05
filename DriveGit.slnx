@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/DriveGit.Core/DriveGit.Core.csproj" />
+    <Project Path="src/DriveGit.Drive/DriveGit.Drive.csproj" />
     <Project Path="src/DriveGit/DriveGit.csproj" />
   </Folder>
   <Folder Name="/tests/">
