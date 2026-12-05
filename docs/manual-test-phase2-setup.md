@@ -49,7 +49,7 @@ Four Google pages open one at a time. After finishing each page, press
 |---|---|---|
 | 1/4 | Create a Google Cloud project | Sign in, create or select a project (any name), make sure it is selected at the top |
 | 2/4 | Google Drive API library | Click **Enable** |
-| 3/4 | Google Auth Platform | App name `DriveGit`, your email as support/contact; Audience **External**; add your own email as a **test user** if the app stays in Testing |
+| 3/4 | Google Auth Platform | App name `DriveGit`; user support email: your email; Audience **External**; contact information: your email |
 | 4/4 | Create OAuth client | **Create client** -> Application type **Desktop app** -> **Create** -> **Download JSON** |
 
 Expected at the end of the wizard: exit code `1` with steps 5-6 printed.
