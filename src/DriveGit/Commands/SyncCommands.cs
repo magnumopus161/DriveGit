@@ -47,7 +47,9 @@ public static class SyncCommands
                 remote = new GoogleDriveRemoteStore(service, folderId);
             }
 
-            var result = await new SyncService(remote).PushAsync(root, new ConsoleProgress(), cancellationToken);
+            var result = await SyncProgressRunner.RunAsync(
+                "push",
+                progress => new SyncService(remote).PushAsync(root, progress, cancellationToken));
             var mirrored = await new TreeMirrorService().MirrorAsync(root, remote, cancellationToken);
             AnsiConsole.MarkupLine(
                 $"[green]Synced to remote: {result.Uploaded.Count} uploaded, {result.Skipped} skipped; {mirrored} project files mirrored[/]");

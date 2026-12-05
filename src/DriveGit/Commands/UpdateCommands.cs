@@ -47,7 +47,9 @@ public static class UpdateCommands
                 remote = new GoogleDriveRemoteStore(service, folderId);
             }
 
-            var result = await new SyncService(remote).PullAsync(root, new ConsoleProgress(), cancellationToken);
+            var result = await SyncProgressRunner.RunAsync(
+                "pull",
+                progress => new SyncService(remote).PullAsync(root, progress, cancellationToken));
             AnsiConsole.MarkupLine($"[green]Updated from remote: {result.Downloaded.Count} downloaded, {result.Skipped} skipped[/]");
             return 0;
         }
