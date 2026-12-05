@@ -26,7 +26,7 @@ public static class SetupCommands
         PrintStep(1, "Create a Google Cloud project (free, no billing):", "https://console.cloud.google.com/projectcreate");
         PrintStep(2, "Enable the Drive API, then click Enable:", "https://console.cloud.google.com/apis/library/drive.googleapis.com");
         PrintStep(3, "Set up Google Auth Platform (app name: DriveGit, your email; audience: External, add yourself as a test user):", "https://console.cloud.google.com/apis/credentials/consent");
-        PrintStep(4, "Create credentials -> OAuth client ID -> Application type: Desktop app -> Create, then download the JSON:", "https://console.cloud.google.com/apis/credentials");
+        PrintStep(4, "Open Clients, click Create client, set Application type: Desktop app, click Create, then download the JSON:", "https://console.cloud.google.com/auth/clients/create");
         AnsiConsole.MarkupLine($"  5. Rename the downloaded JSON to [bold]credentials.json[/] and place it in:");
         AnsiConsole.MarkupLine($"     [bold]{Markup.Escape(credentialsDir)}[/]");
         AnsiConsole.MarkupLine("  6. Run [bold]drivegit sync[/] inside a project folder and sign in in your browser.");
