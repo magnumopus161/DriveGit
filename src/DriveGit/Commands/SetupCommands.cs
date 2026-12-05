@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using DriveGit.Drive;
 using Spectre.Console;
 
@@ -7,8 +8,9 @@ namespace DriveGit.Commands;
 public static class SetupCommands
 {
     /// <param name="credentialsFile">-f, Downloaded Google OAuth JSON file to copy into place.</param>
+    /// <param name="open">Open each Google page in your browser and wait for Enter between steps.</param>
     /// <summary>Guide the user through Google credentials setup.</summary>
-    public static int Setup(string credentialsFile = "", CancellationToken cancellationToken = default)
+    public static int Setup(string credentialsFile = "", bool open = false, CancellationToken cancellationToken = default)
     {
         var auth = new GoogleAuthService();
         var credentialsDir = Path.GetDirectoryName(auth.CredentialsPath)!;
@@ -40,15 +42,77 @@ public static class SetupCommands
         AnsiConsole.MarkupLine($"[yellow]Google credentials not found at {Markup.Escape(auth.CredentialsPath)}[/]");
         AnsiConsole.MarkupLine($"The folder [bold]{Markup.Escape(credentialsDir)}[/] has been created for you.");
         AnsiConsole.MarkupLine("Follow these steps:");
-        PrintStep(1, "Create a Google Cloud project (free, no billing):", "https://console.cloud.google.com/projectcreate");
-        PrintStep(2, "Enable the Drive API, then click Enable:", "https://console.cloud.google.com/apis/library/drive.googleapis.com");
-        PrintStep(3, "Set up Google Auth Platform (app name: DriveGit, your email; audience: External, add yourself as a test user):", "https://console.cloud.google.com/apis/credentials/consent");
-        PrintStep(4, "Open Clients, click Create client, set Application type: Desktop app, click Create, then download the JSON:", "https://console.cloud.google.com/auth/clients/create");
+        if (open)
+        {
+            RunOpenWizard();
+        }
+        else
+        {
+            foreach (var step in SetupGuide.Steps)
+            {
+                PrintStep(step.Number, step.Title, step.Url);
+            }
+        }
         AnsiConsole.MarkupLine("  5. Run this command with the path of the downloaded JSON (it copies the file for you):");
         AnsiConsole.MarkupLine("     [bold]drivegit setup --credentials-file \"<downloaded-json-path>\"[/]");
         AnsiConsole.MarkupLine($"     Or move it yourself to [bold]{Markup.Escape(credentialsDir)}\\credentials.json[/]");
         AnsiConsole.MarkupLine("  6. Run [bold]drivegit sync[/] inside a project folder and sign in in your browser.");
         return 1;
+    }
+
+    private static void RunOpenWizard()
+    {
+        foreach (var step in SetupGuide.Steps)
+        {
+            AnsiConsole.MarkupLine($"{step.Number}/4. {Markup.Escape(step.Title)}");
+            AnsiConsole.MarkupLine($"[link={step.Url}]{step.Url}[/]");
+            if (!TryOpenUrl(step.Url))
+            {
+                AnsiConsole.MarkupLine("[yellow]Could not open your browser; copy the link above.[/]");
+            }
+
+            AnsiConsole.MarkupLine("[bold]Press Enter when done with this step...[/]");
+            if (Console.ReadLine() is null)
+            {
+                AnsiConsole.MarkupLine("[yellow]Input closed; remaining steps are skipped.[/]");
+                break;
+            }
+        }
+    }
+
+    private static bool TryOpenUrl(string url)
+    {
+        if (Environment.GetEnvironmentVariable("DRIVEGIT_NO_BROWSER") == "1")
+        {
+            AnsiConsole.MarkupLine($"[grey](dry run) Would open: {Markup.Escape(url)}[/]");
+            return true;
+        }
+
+        try
+        {
+            ProcessStartInfo startInfo;
+            if (OperatingSystem.IsWindows())
+            {
+                startInfo = new ProcessStartInfo(url) { UseShellExecute = true };
+            }
+            else if (OperatingSystem.IsMacOS())
+            {
+                startInfo = new ProcessStartInfo("open");
+                startInfo.ArgumentList.Add(url);
+            }
+            else
+            {
+                startInfo = new ProcessStartInfo("xdg-open");
+                startInfo.ArgumentList.Add(url);
+            }
+
+            using var process = Process.Start(startInfo);
+            return process is not null;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
     }
 
     private static void PrintStep(int number, string text, string url) =>
