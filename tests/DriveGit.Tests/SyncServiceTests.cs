@@ -1,0 +1,158 @@
+using System.Text;
+using CsCheck;
+using DriveGit.Core;
+
+namespace DriveGit.Tests;
+
+public class SyncServiceTests
+{
+    [Fact]
+    public async Task Push_UploadsMetadataAndSecondPushSkipsEverything()
+    {
+        var root = CreateRepository();
+        var remoteRoot = CreateTempRoot();
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "a.txt"), "hello");
+            var saved = new SnapshotService(CreateStore(root)).Save(root, "first");
+            var remote = new LocalFolderRemoteStore(remoteRoot);
+            var sync = new SyncService(remote);
+
+            var first = await sync.PushAsync(root);
+
+            Assert.Contains($"commits/{saved.Id}.json", first.Uploaded);
+            Assert.Contains("index.json", first.Uploaded);
+            Assert.Contains("refs/branches/main", first.Uploaded);
+            Assert.Contains(first.Uploaded, p => p.StartsWith("objects/", StringComparison.Ordinal));
+            Assert.DoesNotContain("config.json", first.Uploaded);
+            Assert.Equal(0, first.Skipped);
+            Assert.Equal(first.Uploaded.Count, (await remote.ListAsync()).Count);
+
+            var second = await sync.PushAsync(root);
+            Assert.Empty(second.Uploaded);
+            Assert.Equal(first.Uploaded.Count, second.Skipped);
+        }
+        finally
+        {
+            DeleteIfExists(root);
+            DeleteIfExists(remoteRoot);
+        }
+    }
+
+    [Fact]
+    public async Task Pull_IntoFreshRepoRestoresHistory()
+    {
+        var rootA = CreateRepository();
+        var rootB = CreateRepository();
+        var remoteRoot = CreateTempRoot();
+        try
+        {
+            var snapshotsA = new SnapshotService(CreateStore(rootA));
+            File.WriteAllText(Path.Combine(rootA, "a.txt"), "one");
+            var first = snapshotsA.Save(rootA, "first");
+            File.WriteAllText(Path.Combine(rootA, "a.txt"), "two");
+            var second = snapshotsA.Save(rootA, "second");
+
+            var sync = new SyncService(new LocalFolderRemoteStore(remoteRoot));
+            await sync.PushAsync(rootA);
+            var pull = await sync.PullAsync(rootB);
+
+            Assert.Contains($"commits/{second.Id}.json", pull.Downloaded);
+            Assert.Contains("refs/branches/main", pull.Downloaded);
+            var historyB = new HistoryService().List(rootB).Select(m => m.Id).ToArray();
+            Assert.Equal([second.Id, first.Id], historyB);
+        }
+        finally
+        {
+            DeleteIfExists(rootA);
+            DeleteIfExists(rootB);
+            DeleteIfExists(remoteRoot);
+        }
+    }
+
+    [Fact]
+    public async Task Pull_DoesNotOverwriteLocalConfig()
+    {
+        var rootA = CreateRepository();
+        var rootB = CreateRepository();
+        var remoteRoot = CreateTempRoot();
+        try
+        {
+            File.WriteAllText(Path.Combine(rootA, "a.txt"), "hello");
+            new SnapshotService(CreateStore(rootA)).Save(rootA, "first");
+            var configB = Path.Combine(rootB, ".drivegit", "config.json");
+            File.WriteAllText(configB, "{\"marker\":\"b-local\"}");
+
+            var sync = new SyncService(new LocalFolderRemoteStore(remoteRoot));
+            await sync.PushAsync(rootA);
+            await sync.PullAsync(rootB);
+
+            Assert.Equal("{\"marker\":\"b-local\"}", File.ReadAllText(configB));
+        }
+        finally
+        {
+            DeleteIfExists(rootA);
+            DeleteIfExists(rootB);
+            DeleteIfExists(remoteRoot);
+        }
+    }
+
+    [Fact]
+    public void PushPull_PropertyRoundTripsArbitraryContentToSecondMachine()
+    {
+        var rootA = CreateRepository();
+        var rootB = CreateRepository();
+        var remoteRoot = CreateTempRoot();
+        try
+        {
+            var sync = new SyncService(new LocalFolderRemoteStore(remoteRoot));
+            var snapshotsA = new SnapshotService(CreateStore(rootA));
+            var fileA = Path.Combine(rootA, "file.txt");
+
+            // Sequential: every generated case reuses the same two repos and remote.
+            Gen.Byte.Array.Sample(content =>
+            {
+                File.WriteAllBytes(fileA, content);
+                var saved = snapshotsA.Save(rootA, "property");
+                sync.PushAsync(rootA).GetAwaiter().GetResult();
+                sync.PullAsync(rootB).GetAwaiter().GetResult();
+                new RestoreService(CreateStore(rootB), new HistoryService()).Restore(rootB, saved.Id);
+                return File.ReadAllBytes(Path.Combine(rootB, "file.txt")).SequenceEqual(content);
+            }, threads: 1);
+        }
+        finally
+        {
+            DeleteIfExists(rootA);
+            DeleteIfExists(rootB);
+            DeleteIfExists(remoteRoot);
+        }
+    }
+
+    private static ObjectStore CreateStore(string root) =>
+        new(Path.Combine(root, ".drivegit", "objects"));
+
+    private static string CreateTempRoot() =>
+        Path.Combine(Path.GetTempPath(), "drivegit-sync-tests-" + Guid.NewGuid().ToString("N"));
+
+    private static void DeleteIfExists(string path)
+    {
+        if (Directory.Exists(path))
+        {
+            Directory.Delete(path, recursive: true);
+        }
+    }
+
+    private static string CreateRepository()
+    {
+        var root = CreateTempRoot();
+        var driveGitDir = Path.Combine(root, ".drivegit");
+        Directory.CreateDirectory(Path.Combine(driveGitDir, "objects"));
+        Directory.CreateDirectory(Path.Combine(driveGitDir, "commits"));
+        Directory.CreateDirectory(Path.Combine(driveGitDir, "refs", "branches"));
+        File.WriteAllText(Path.Combine(driveGitDir, "HEAD"), "main\n");
+        File.WriteAllText(Path.Combine(driveGitDir, "refs", "branches", "main"), string.Empty);
+        File.WriteAllText(Path.Combine(driveGitDir, "index.json"), "{}\n");
+        File.WriteAllText(Path.Combine(driveGitDir, "config.json"), "{}\n");
+        return root;
+    }
+}
