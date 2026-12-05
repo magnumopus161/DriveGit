@@ -29,7 +29,7 @@ public class GoogleAuthServiceTests
         var service = new GoogleAuthService(missing, Path.GetTempPath());
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            async () => await service.CreateServiceAsync());
+            async () => await service.CreateServiceAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]

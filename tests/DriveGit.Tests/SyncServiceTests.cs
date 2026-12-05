@@ -17,7 +17,7 @@ public class SyncServiceTests
             var remote = new LocalFolderRemoteStore(remoteRoot);
             var sync = new SyncService(remote);
 
-            var first = await sync.PushAsync(root);
+            var first = await sync.PushAsync(root, cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.Contains($"commits/{saved.Id}.json", first.Uploaded);
             Assert.Contains("index.json", first.Uploaded);
@@ -25,9 +25,9 @@ public class SyncServiceTests
             Assert.Contains(first.Uploaded, p => p.StartsWith("objects/", StringComparison.Ordinal));
             Assert.DoesNotContain("config.json", first.Uploaded);
             Assert.Equal(0, first.Skipped);
-            Assert.Equal(first.Uploaded.Count, (await remote.ListAsync()).Count);
+            Assert.Equal(first.Uploaded.Count, (await remote.ListAsync(TestContext.Current.CancellationToken)).Count);
 
-            var second = await sync.PushAsync(root);
+            var second = await sync.PushAsync(root, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Empty(second.Uploaded);
             Assert.Equal(first.Uploaded.Count, second.Skipped);
         }
@@ -53,8 +53,8 @@ public class SyncServiceTests
             var second = snapshotsA.Save(rootA, "second");
 
             var sync = new SyncService(new LocalFolderRemoteStore(remoteRoot));
-            await sync.PushAsync(rootA);
-            var pull = await sync.PullAsync(rootB);
+            await sync.PushAsync(rootA, cancellationToken: TestContext.Current.CancellationToken);
+            var pull = await sync.PullAsync(rootB, cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.Contains($"commits/{second.Id}.json", pull.Downloaded);
             Assert.Contains("refs/branches/main", pull.Downloaded);
@@ -83,8 +83,8 @@ public class SyncServiceTests
             File.WriteAllText(configB, "{\"marker\":\"b-local\"}");
 
             var sync = new SyncService(new LocalFolderRemoteStore(remoteRoot));
-            await sync.PushAsync(rootA);
-            await sync.PullAsync(rootB);
+            await sync.PushAsync(rootA, cancellationToken: TestContext.Current.CancellationToken);
+            await sync.PullAsync(rootB, cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.Equal("{\"marker\":\"b-local\"}", File.ReadAllText(configB));
         }
@@ -107,9 +107,9 @@ public class SyncServiceTests
             new SnapshotService(CreateStore(root)).Save(root, "first");
             var remote = new LocalFolderRemoteStore(remoteRoot);
 
-            await new SyncService(remote).PushAsync(root);
+            await new SyncService(remote).PushAsync(root, cancellationToken: TestContext.Current.CancellationToken);
 
-            var paths = (await remote.ListAsync()).Select(e => e.RelativePath).ToList();
+            var paths = (await remote.ListAsync(TestContext.Current.CancellationToken)).Select(e => e.RelativePath).ToList();
             Assert.NotEmpty(paths);
             Assert.All(paths, p => Assert.StartsWith(".drivegit/", p));
             Assert.Contains(".drivegit/refs/branches/main", paths);
@@ -146,7 +146,7 @@ public class SyncServiceTests
                 File.Copy(file, destination, overwrite: true);
             }
 
-            await new SyncService(new LocalFolderRemoteStore(remoteRoot)).PullAsync(rootB);
+            await new SyncService(new LocalFolderRemoteStore(remoteRoot)).PullAsync(rootB, cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.Equal(saved.Id, new HistoryService().List(rootB).Single().Id);
         }
@@ -201,7 +201,7 @@ public class SyncServiceTests
             var sync = new SyncService(new LocalFolderRemoteStore(remoteRoot));
             var progress = new CollectingProgress<SyncProgress>();
 
-            var result = await sync.PushAsync(root, progress);
+            var result = await sync.PushAsync(root, progress, TestContext.Current.CancellationToken);
 
             Assert.Equal(result.Uploaded, progress.Items.Select(p => p.RelativePath).ToArray());
             Assert.All(progress.Items, p => Assert.Equal(SyncDirection.Push, p.Direction));
@@ -226,10 +226,10 @@ public class SyncServiceTests
             File.WriteAllText(Path.Combine(rootA, "a.txt"), "hello");
             new SnapshotService(CreateStore(rootA)).Save(rootA, "first");
             var sync = new SyncService(new LocalFolderRemoteStore(remoteRoot));
-            await sync.PushAsync(rootA);
+            await sync.PushAsync(rootA, cancellationToken: TestContext.Current.CancellationToken);
             var progress = new CollectingProgress<SyncProgress>();
 
-            var result = await sync.PullAsync(rootB, progress);
+            var result = await sync.PullAsync(rootB, progress, TestContext.Current.CancellationToken);
 
             Assert.Equal(result.Downloaded, progress.Items.Select(p => p.RelativePath).ToArray());
             Assert.All(progress.Items, p => Assert.Equal(SyncDirection.Pull, p.Direction));

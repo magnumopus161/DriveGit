@@ -15,9 +15,9 @@ public class RemoteStoreTests
             var store = new LocalFolderRemoteStore(root);
             var content = Encoding.UTF8.GetBytes("hello remote");
 
-            await store.UploadAsync("objects/ab/cdef", content);
-            var downloaded = await store.DownloadAsync("objects/ab/cdef");
-            var entries = await store.ListAsync();
+            await store.UploadAsync("objects/ab/cdef", content, TestContext.Current.CancellationToken);
+            var downloaded = await store.DownloadAsync("objects/ab/cdef", TestContext.Current.CancellationToken);
+            var entries = await store.ListAsync(TestContext.Current.CancellationToken);
 
             Assert.Equal(content, downloaded);
             var entry = Assert.Single(entries);
@@ -36,8 +36,8 @@ public class RemoteStoreTests
     {
         var store = new LocalFolderRemoteStore(CreateTempRoot());
 
-        Assert.Empty(await store.ListAsync());
-        Assert.Null(await store.DownloadAsync("objects/ab/cdef"));
+        Assert.Empty(await store.ListAsync(TestContext.Current.CancellationToken));
+        Assert.Null(await store.DownloadAsync("objects/ab/cdef", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -47,10 +47,10 @@ public class RemoteStoreTests
         try
         {
             var store = new LocalFolderRemoteStore(root);
-            await store.UploadAsync("refs/branches/main", Encoding.UTF8.GetBytes("one"));
-            await store.UploadAsync("refs/branches/main", Encoding.UTF8.GetBytes("two"));
+            await store.UploadAsync("refs/branches/main", Encoding.UTF8.GetBytes("one"), TestContext.Current.CancellationToken);
+            await store.UploadAsync("refs/branches/main", Encoding.UTF8.GetBytes("two"), TestContext.Current.CancellationToken);
 
-            Assert.Equal("two", Encoding.UTF8.GetString((await store.DownloadAsync("refs/branches/main"))!));
+            Assert.Equal("two", Encoding.UTF8.GetString((await store.DownloadAsync("refs/branches/main", TestContext.Current.CancellationToken))!));
         }
         finally
         {
@@ -65,13 +65,13 @@ public class RemoteStoreTests
         try
         {
             var store = new LocalFolderRemoteStore(root);
-            await store.UploadAsync("hello.txt", Encoding.UTF8.GetBytes("hello"));
+            await store.UploadAsync("hello.txt", Encoding.UTF8.GetBytes("hello"), TestContext.Current.CancellationToken);
 
-            await store.DeleteAsync("hello.txt");
-            await store.DeleteAsync("hello.txt");
+            await store.DeleteAsync("hello.txt", TestContext.Current.CancellationToken);
+            await store.DeleteAsync("hello.txt", TestContext.Current.CancellationToken);
 
-            Assert.Null(await store.DownloadAsync("hello.txt"));
-            Assert.Empty(await store.ListAsync());
+            Assert.Null(await store.DownloadAsync("hello.txt", TestContext.Current.CancellationToken));
+            Assert.Empty(await store.ListAsync(TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -91,7 +91,7 @@ public class RemoteStoreTests
         var store = new LocalFolderRemoteStore(CreateTempRoot());
 
         await Assert.ThrowsAsync<ArgumentException>(
-            async () => await store.UploadAsync(relativePath, [1, 2, 3]));
+            async () => await store.UploadAsync(relativePath, [1, 2, 3], TestContext.Current.CancellationToken));
     }
 
     [Fact]

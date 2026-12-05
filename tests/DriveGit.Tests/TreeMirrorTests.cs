@@ -18,7 +18,7 @@ public class TreeMirrorTests
             CommitAll(root, "first");
             var remote = new LocalFolderRemoteStore(remoteRoot);
 
-            var updated = await new TreeMirrorService().MirrorAsync(root, remote);
+            var updated = await new TreeMirrorService().MirrorAsync(root, remote, TestContext.Current.CancellationToken);
 
             Assert.Equal(2, updated);
             Assert.Equal("hello drive", File.ReadAllText(Path.Combine(remoteRoot, "hello.txt")));
@@ -44,12 +44,12 @@ public class TreeMirrorTests
             CommitAll(root, "first");
             var remote = new LocalFolderRemoteStore(remoteRoot);
             var mirror = new TreeMirrorService();
-            await mirror.MirrorAsync(root, remote);
+            await mirror.MirrorAsync(root, remote, TestContext.Current.CancellationToken);
 
             File.Delete(Path.Combine(root, "b.txt"));
             File.WriteAllText(Path.Combine(root, "a.txt"), "one v2");
             CommitAll(root, "second");
-            var updated = await mirror.MirrorAsync(root, remote);
+            var updated = await mirror.MirrorAsync(root, remote, TestContext.Current.CancellationToken);
 
             Assert.Equal(1, updated);
             Assert.Equal("one v2", File.ReadAllText(Path.Combine(remoteRoot, "a.txt")));
@@ -72,7 +72,7 @@ public class TreeMirrorTests
         {
             File.WriteAllText(Path.Combine(root, "a.txt"), "unstaged");
 
-            var updated = await new TreeMirrorService().MirrorAsync(root, new LocalFolderRemoteStore(remoteRoot));
+            var updated = await new TreeMirrorService().MirrorAsync(root, new LocalFolderRemoteStore(remoteRoot), TestContext.Current.CancellationToken);
 
             Assert.Equal(0, updated);
             Assert.False(File.Exists(Path.Combine(remoteRoot, "a.txt")));
@@ -98,13 +98,13 @@ public class TreeMirrorTests
             File.WriteAllText(Path.Combine(rootA, ".drivegit", "mirror.json"), "{\"entries\":{}}");
             var sync = new SyncService(new LocalFolderRemoteStore(remoteRoot));
 
-            var push = await sync.PushAsync(rootA);
+            var push = await sync.PushAsync(rootA, cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.DoesNotContain("mirror.json", push.Uploaded);
 
             Directory.CreateDirectory(Path.Combine(remoteRoot, ".drivegit"));
             File.WriteAllText(Path.Combine(remoteRoot, ".drivegit", "mirror.json"), "{\"remote\":true}");
-            var pull = await sync.PullAsync(rootB);
+            var pull = await sync.PullAsync(rootB, cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.DoesNotContain("mirror.json", pull.Downloaded);
             Assert.False(File.Exists(Path.Combine(rootB, ".drivegit", "mirror.json")));
