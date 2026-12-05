@@ -22,7 +22,7 @@ public static class SetupCommands
             {
                 auth.InstallCredentialsFile(credentialsFile);
                 AnsiConsole.MarkupLine($"[green]Credentials installed at {Markup.Escape(auth.CredentialsPath)}[/]");
-                AnsiConsole.MarkupLine("Run [bold]drivegit sync[/] inside a project folder to sign in.");
+                AnsiConsole.MarkupLine("Run [bold]drivegit push[/] inside a project folder to sign in.");
                 return 0;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
@@ -35,7 +35,7 @@ public static class SetupCommands
         if (File.Exists(auth.CredentialsPath))
         {
             AnsiConsole.MarkupLine($"[green]Google credentials found at {Markup.Escape(auth.CredentialsPath)}[/]");
-            AnsiConsole.MarkupLine("Run [bold]drivegit sync[/] inside a project folder to sign in.");
+            AnsiConsole.MarkupLine("Run [bold]drivegit push[/] inside a project folder to sign in.");
             return 0;
         }
 
@@ -43,7 +43,7 @@ public static class SetupCommands
         if (downloadedFrom is not null)
         {
             AnsiConsole.MarkupLine($"[green]Detected downloaded credentials at {Markup.Escape(downloadedFrom)} and installed them at {Markup.Escape(auth.CredentialsPath)}[/]");
-            AnsiConsole.MarkupLine("Run [bold]drivegit sync[/] inside a project folder to sign in.");
+            AnsiConsole.MarkupLine("Run [bold]drivegit push[/] inside a project folder to sign in.");
             return 0;
         }
 
@@ -64,7 +64,7 @@ public static class SetupCommands
         AnsiConsole.MarkupLine("  5. Download the JSON (setup checks your Downloads folder automatically on the next run), or run this command with its path:");
         AnsiConsole.MarkupLine("     [bold]drivegit setup --credentials-file \"<downloaded-json-path>\"[/]");
         AnsiConsole.MarkupLine($"     Or move it yourself to [bold]{Markup.Escape(credentialsDir)}\\credentials.json[/]");
-        AnsiConsole.MarkupLine("  6. Run [bold]drivegit sync[/] inside a project folder and sign in in your browser.");
+        AnsiConsole.MarkupLine("  6. Run [bold]drivegit push[/] inside a project folder and sign in in your browser.");
         return 1;
     }
 

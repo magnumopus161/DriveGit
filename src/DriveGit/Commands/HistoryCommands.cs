@@ -23,7 +23,7 @@ public static class HistoryCommands
             var items = new HistoryService().List(root);
             if (items.Count == 0)
             {
-                AnsiConsole.MarkupLine("[yellow]No snapshots yet. Run 'drivegit save' first.[/]");
+                AnsiConsole.MarkupLine("[yellow]No snapshots yet. Run 'drivegit add' and 'drivegit commit' first.[/]");
                 return 0;
             }
 

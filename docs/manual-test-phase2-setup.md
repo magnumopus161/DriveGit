@@ -49,7 +49,7 @@ Four Google pages open one at a time. After finishing each page, press
 |---|---|---|
 | 1/4 | Create a Google Cloud project | Sign in, create or select a project (any name), make sure it is selected at the top |
 | 2/4 | Google Drive API library | Click **Enable** |
-| 3/4 | Google Auth Platform | App name `DriveGit`; user support email: your email; Audience **External**; contact information: your email. If Google later blocks sign-in with an “access denied / not verified” error, open **Audience** and add your email under **Test users**, then run `drivegit sync` again |
+| 3/4 | Google Auth Platform | App name `DriveGit`; user support email: your email; Audience **External**; contact information: your email. If Google later blocks sign-in with an “access denied / not verified” error, open **Audience** and add your email under **Test users**, then run `drivegit push` again |
 | 4/4 | Create OAuth client | **Create client** -> Application type **Desktop app** -> **Create** -> **Download JSON** |
 
 Expected at the end of the wizard: exit code `1` with steps 5-6 printed.
@@ -90,8 +90,9 @@ Set-Content -LiteralPath "$a\hello.txt" -Value "hello drive" -NoNewline
 Set-Content -LiteralPath "$a\sub\notes.txt" -Value "first snapshot" -NoNewline
 
 & $dg init --path $a
-& $dg save --path $a -m "first snapshot"
-& $dg sync --path $a
+& $dg add --path $a .
+& $dg commit -m "first snapshot" --path $a
+& $dg push --path $a
 Write-Output "Exit code: $LASTEXITCODE"
 ```
 
@@ -119,7 +120,7 @@ and `index.json` are visible.
 Second sync must be a no-op:
 
 ```powershell
-& $dg sync --path $a
+& $dg push --path $a
 ```
 
 Expected: `Synced to remote: 0 uploaded, N skipped`.
@@ -129,9 +130,9 @@ Expected: `Synced to remote: 0 uploaded, N skipped`.
 ```powershell
 $b = "C:\Users\nguye\Desktop\DriveGit-Phase2-Test-B"
 & $dg init --path $b
-& $dg update --path $b
+& $dg pull --path $b
 Test-Path -LiteralPath "$b\hello.txt"
-& $dg history --path $b
+& $dg log --path $b
 ```
 
 Expected: update downloads metadata only, so `hello.txt` does **not**
@@ -140,9 +141,9 @@ exist yet (`False`), and history shows the `first snapshot` commit.
 Now restore it and verify the working tree:
 
 ```powershell
-$short = (& $dg history --path $b | Select-String -Pattern '\b[0-9a-f]{8}\b' |
+$short = (& $dg log --path $b | Select-String -Pattern '\b[0-9a-f]{8}\b' |
     Select-Object -First 1).Matches[0].Value
-& $dg restore $short --path $b
+& $dg checkout $short --path $b
 Get-Content -LiteralPath "$b\hello.txt" -Raw
 Get-Content -LiteralPath "$b\sub\notes.txt" -Raw
 ```
@@ -159,7 +160,7 @@ Expected: `Restored snapshot ... (2 files)`, then `hello drive` and
 | Consent says the app/user is blocked | Add your email under Google Auth Platform -> Audience -> Test users |
 | `redirect_uri_mismatch` during sync sign-in | The OAuth client was not created as **Desktop app**; create a new one as Desktop app and reinstall it with `drivegit setup --credentials-file <path>` |
 | Downloaded file not detected | Check the name matches `client_secret*.json` in Downloads, or pass `--credentials-file` explicitly |
-| Asked to sign in again after about a week | Expected while the app is in Testing (7-day refresh-token limit); just run `drivegit sync` and consent again, or publish the app in Google Auth Platform later |
+| Asked to sign in again after about a week | Expected while the app is in Testing (7-day refresh-token limit); just run `drivegit push` and consent again, or publish the app in Google Auth Platform later |
 
 ## Cleanup
 
