@@ -55,7 +55,7 @@ public sealed class LocalFolderRemoteStore : IRemoteStore
 
     private string ToLocalPath(string relativePath)
     {
-        ValidateRelativePath(relativePath);
+        RemotePathValidator.Validate(relativePath);
         return Path.Combine(
             _rootDirectory,
             relativePath
@@ -67,19 +67,4 @@ public sealed class LocalFolderRemoteStore : IRemoteStore
         Path.GetRelativePath(_rootDirectory, fullPath)
             .Replace(Path.DirectorySeparatorChar, '/')
             .Replace(Path.AltDirectorySeparatorChar, '/');
-
-    private static void ValidateRelativePath(string relativePath)
-    {
-        ArgumentNullException.ThrowIfNull(relativePath);
-        if (string.IsNullOrWhiteSpace(relativePath) || Path.IsPathRooted(relativePath))
-        {
-            throw new ArgumentException("Remote path must be a non-empty relative path.", nameof(relativePath));
-        }
-
-        var segments = relativePath.Split('/', '\\');
-        if (segments.Any(s => s.Length == 0 || s == "." || s == ".."))
-        {
-            throw new ArgumentException($"Remote path '{relativePath}' is not a valid relative path.", nameof(relativePath));
-        }
-    }
 }

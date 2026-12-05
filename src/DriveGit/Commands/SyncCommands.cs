@@ -1,4 +1,5 @@
 using DriveGit.Core;
+using DriveGit.Drive;
 using Spectre.Console;
 
 namespace DriveGit.Commands;
@@ -20,18 +21,35 @@ public static class SyncCommands
         try
         {
             var config = RepositoryConfig.Load(driveGitDir);
-            if (string.IsNullOrWhiteSpace(config.LocalRemotePath))
+            IRemoteStore remote;
+            if (!string.IsNullOrWhiteSpace(config.LocalRemotePath))
             {
-                AnsiConsole.MarkupLine("[red]No remote configured. Set localRemotePath in .drivegit/config.json.[/]");
-                return 1;
+                remote = new LocalFolderRemoteStore(config.LocalRemotePath);
+            }
+            else
+            {
+                var service = await new GoogleAuthService().CreateServiceAsync(cancellationToken);
+                var folderId = config.RemoteFolderId;
+                if (string.IsNullOrWhiteSpace(folderId))
+                {
+                    var folderName = Path.GetFileName(
+                        root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                    folderId = await DriveRemoteFolder.EnsureRepositoryFolderAsync(
+                        service,
+                        string.IsNullOrWhiteSpace(folderName) ? "DriveGit" : folderName,
+                        cancellationToken);
+                    config = config with { RemoteFolderId = folderId };
+                    config.Save(driveGitDir);
+                }
+
+                remote = new GoogleDriveRemoteStore(service, folderId);
             }
 
-            var result = await new SyncService(new LocalFolderRemoteStore(config.LocalRemotePath))
-                .PushAsync(root, cancellationToken);
+            var result = await new SyncService(remote).PushAsync(root, cancellationToken);
             AnsiConsole.MarkupLine($"[green]Synced to remote: {result.Uploaded.Count} uploaded, {result.Skipped} skipped[/]");
             return 0;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or Google.GoogleApiException)
         {
             AnsiConsole.MarkupLine($"[red]Failed to sync: {Markup.Escape(ex.Message)}[/]");
             return 1;
