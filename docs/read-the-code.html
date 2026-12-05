@@ -1,0 +1,1065 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DriveGit — read the code</title>
+<style>
+:root {
+  color-scheme: dark;
+  --background: #0f141a; --foreground: #eef3f8;
+  --card: #161d26; --card-foreground: #eef3f8;
+  --border: #34404e; --primary: #7db4ff; --primary-foreground: #061326;
+  --secondary: #222c38; --secondary-foreground: #e2ebf5;
+  --muted: #222c38; --muted-foreground: #a8b6c6;
+  --warning: #ffb454; --success: #5fd38d;
+  --radius: 12px;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: ui-monospace, Consolas, "Cascadia Mono", monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-sans); font-size: 15px; line-height: 1.65; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 24px 18px 56px; display: flex; flex-direction: column; gap: 22px; }
+h1 { font-size: 27px; line-height: 1.25; margin: 0; letter-spacing: -0.02em; }
+h2 { font-size: 22px; line-height: 1.3; margin: 8px 0 6px; letter-spacing: -0.01em; }
+p { max-width: 75ch; margin: 8px 0; }
+a { color: var(--primary); }
+code { font-family: var(--font-mono); font-size: 0.9em; background: color-mix(in srgb, var(--foreground) 7%, transparent); border-radius: 5px; padding: 1px 5px; }
+pre { font-family: var(--font-mono); font-size: 12.5px; line-height: 1.7; overflow-x: auto; background: #0b1016; color: var(--foreground); border-radius: 0 0 10px 10px; padding: 10px 0; white-space: pre; margin: 0; border: 1px solid var(--border); border-top: none; }
+.lede { color: var(--muted-foreground); font-size: 15px; max-width: 75ch; }
+.hint { font-size: 13px; color: var(--muted-foreground); max-width: 80ch; }
+
+.topnav { position: sticky; top: 0; z-index: 30; display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+  background: var(--background); border-bottom: 1px solid var(--border); padding: 10px 0; margin: -8px 0 0; }
+.topnav a { color: var(--foreground); text-decoration: none; font-size: 13px; padding: 4px 11px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); }
+.topnav a:hover { border-color: var(--primary); color: var(--primary); }
+
+.card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; }
+.chip { border: 1px solid var(--border); background: var(--secondary); color: var(--secondary-foreground); border-radius: 999px; padding: 5px 13px; font-size: 13px; cursor: pointer; font-family: var(--font-sans); }
+.chip:hover { border-color: var(--primary); }
+.chip.active { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); font-weight: 700; }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+.btn { border: 1px solid var(--border); background: var(--card); color: var(--foreground); border-radius: 8px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
+.btn:hover { border-color: var(--primary); color: var(--primary); }
+
+/* learning path */
+.path { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 18px; }
+.path a { text-decoration: none; font-size: 12.5px; border: 1px solid var(--border); background: var(--card); color: var(--foreground); border-radius: 999px; padding: 5px 12px; }
+.path a:hover { border-color: var(--primary); color: var(--primary); }
+.lesson { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; margin: 0 0 16px; scroll-margin-top: 64px; }
+.lesson-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lesson-head h3 { margin: 0; font-size: 18px; }
+.step { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: var(--primary); color: var(--primary-foreground); font-weight: 800; flex: none; }
+.git-badge { font-size: 12px; color: var(--muted-foreground); border: 1px dashed var(--border); border-radius: 999px; padding: 2px 10px; }
+.why { margin: 10px 0 12px; }
+.lesson-foot { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.commits-line { font-size: 13px; color: var(--muted-foreground); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.commit-chip { font-family: var(--font-mono); font-size: 12px; text-decoration: none; background: var(--secondary); border: 1px solid var(--border); border-radius: 999px; padding: 1px 10px; }
+.commit-chip:hover { border-color: var(--primary); }
+.lesson-nav { display: flex; justify-content: space-between; margin-top: 14px; font-size: 13px; }
+details.check { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: color-mix(in srgb, var(--card) 60%, var(--background)); }
+details.check summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+details.check p { margin: 8px 0 2px; font-size: 14px; }
+
+/* flow diagram */
+.flow { display: flex; align-items: stretch; flex-wrap: wrap; gap: 4px; margin: 12px 0; }
+.flow-node { flex: 1 1 120px; border: 1px solid var(--primary); border-radius: 10px; background: color-mix(in srgb, var(--primary) 10%, var(--card)); padding: 10px 12px; font-size: 13px; text-align: center; display: flex; align-items: center; justify-content: center; }
+.flow-arrow { display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--primary); padding: 0 4px; }
+.flow-arrow small { color: var(--muted-foreground); font-size: 10px; white-space: nowrap; }
+
+/* code snippets */
+.snippet { border: 1px solid var(--border); border-radius: 10px; margin: 12px 0; overflow: hidden; background: #0b1016; }
+.snip-path { font-family: var(--font-mono); font-size: 12px; padding: 7px 12px; background: var(--secondary); color: var(--secondary-foreground); display: flex; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
+.snip-path a { font-family: var(--font-sans); font-size: 12px; text-decoration: none; }
+.snip-note { font-size: 13.5px; padding: 8px 12px 10px; border-top: 1px dashed var(--border); color: var(--foreground); }
+.snippet.warn { border-color: var(--warning); color: var(--warning); padding: 10px 12px; }
+.line { display: block; padding: 0 12px; }
+.line .ln { display: inline-block; width: 3.2em; color: var(--muted-foreground); user-select: none; text-align: right; padding-right: 10px; }
+.line.hl { background: color-mix(in srgb, var(--primary) 20%, transparent); box-shadow: inset 3px 0 0 var(--primary); }
+
+/* tags / hash */
+.tag { display: inline-block; border: 1px solid var(--border); border-radius: 999px; padding: 1px 9px; font-size: 11px; margin: 2px 4px 2px 0; color: var(--muted-foreground); white-space: nowrap; }
+.libtag { display: inline-block; background: var(--primary); color: var(--primary-foreground); border-radius: 999px; padding: 1px 9px; font-size: 11px; font-weight: 700; margin: 2px 4px 2px 0; white-space: nowrap; }
+.hash { font-family: var(--font-mono); font-size: 12px; color: var(--primary); white-space: nowrap; }
+.subj { font-weight: 700; font-size: 15px; }
+.num { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; font-weight: 700; flex: none; }
+.meta { font-family: var(--font-mono); font-size: 12px; color: var(--muted-foreground); line-height: 1.7; word-break: break-word; }
+.idea { font-size: 15px; line-height: 1.65; margin: 4px 0 8px; max-width: 80ch; }
+.card-body { padding: 12px 18px 16px; border-top: 1px dashed var(--border); }
+.card-lessons { margin-top: 8px; font-size: 13px; color: var(--muted-foreground); }
+.card-lessons a { margin-left: 4px; }
+
+/* timeline rail */
+.timeline { position: relative; padding-left: 26px; display: flex; flex-direction: column; gap: 10px; }
+.timeline::before { content: ""; position: absolute; left: 7px; top: 4px; bottom: 4px; width: 2px; background: var(--border); }
+details.commit { position: relative; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); scroll-margin-top: 64px; }
+details.commit::before { content: ""; position: absolute; left: -23px; top: 18px; width: 12px; height: 12px; border-radius: 50%; background: var(--background); border: 3px solid var(--primary); z-index: 1; }
+details.commit > summary { list-style: none; cursor: pointer; padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+details.commit > summary::-webkit-details-marker { display: none; }
+details.commit[open] > summary { border-bottom: 1px solid var(--border); }
+details.commit > summary:hover .subj { color: var(--primary); }
+.tagsline { margin-left: auto; display: inline-flex; flex-wrap: wrap; }
+
+/* method accordions */
+details.mfile { border: 1px solid var(--border); border-radius: 10px; margin: 10px 0; background: color-mix(in srgb, var(--card) 70%, var(--background)); scroll-margin-top: 64px; }
+details.mfile > summary { cursor: pointer; padding: 10px 14px; font-weight: 600; font-size: 14px; font-family: var(--font-mono); }
+details.mfile > summary:hover { color: var(--primary); }
+details.mfile[open] > summary { border-bottom: 1px solid var(--border); }
+.mfile-body { padding: 4px 14px 14px; }
+
+/* tables */
+.table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; margin: 12px 0; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.6; }
+th, td { padding: 9px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+thead th { position: sticky; top: 0; background: var(--secondary); color: var(--secondary-foreground); font-weight: 700; white-space: nowrap; }
+tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--foreground) 4%, transparent); }
+tbody tr:last-child td { border-bottom: none; }
+
+/* architecture */
+.arch { display: flex; flex-direction: column; align-items: stretch; }
+.arch-stage { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.arch-stage.split .arch-node { flex: 1 1 320px; }
+.arch-node { flex: 1 1 260px; border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px;
+  background: color-mix(in srgb, var(--secondary) 55%, var(--card)); font-size: 13px; line-height: 1.7; }
+.arch-node.entry { flex: 0 1 320px; text-align: center; background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.arch-node.cli, .arch-node.core { border-color: var(--primary); }
+.arch-node.drive { border-style: dashed; }
+.arch-node.store { border-color: var(--muted-foreground); }
+.arch-arrow { display: flex; flex-direction: column; align-items: center; color: var(--primary); padding: 4px 0; font-size: 16px; line-height: 1.2; }
+.arch-arrow span { font-size: 11px; color: var(--muted-foreground); }
+.arch-legend { margin-top: 12px; font-size: 12.5px; color: var(--muted-foreground); text-align: center; }
+
+/* command map */
+.cmap { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin: 14px 0; }
+.svc-card { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: color-mix(in srgb, var(--card) 80%, var(--background)); }
+.svc-name { font-family: var(--font-mono); font-weight: 700; font-size: 14px; margin-bottom: 8px; }
+.svc-cmds { font-size: 13px; color: var(--muted-foreground); line-height: 2; }
+.svc-store { font-size: 12px; color: var(--muted-foreground); margin-top: 8px; border-top: 1px dashed var(--border); padding-top: 6px; }
+.pill { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 12px; margin: 2px; white-space: nowrap; }
+.pill.cmd { background: var(--primary); color: var(--primary-foreground); font-weight: 700; font-family: var(--font-mono); }
+.pill.svc { background: var(--secondary); color: var(--secondary-foreground); border: 1px solid var(--border); font-family: var(--font-mono); }
+
+/* project map */
+.pmap { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 14px 0; }
+.pmap-card { border: 1px solid var(--border); border-radius: 10px; background: var(--card); padding: 12px 14px; }
+.pmap-title { font-weight: 800; margin-bottom: 8px; }
+.pmap-file { display: flex; justify-content: space-between; gap: 10px; font-family: var(--font-mono); font-size: 12px; padding: 3px 0; border-bottom: 1px dashed color-mix(in srgb, var(--border) 60%, transparent); }
+.pmap-file:last-child { border-bottom: none; }
+.pmap-path { word-break: break-all; }
+.count { flex: none; background: var(--secondary); border: 1px solid var(--border); border-radius: 999px; padding: 0 8px; font-size: 11px; }
+.statsline { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+.stat { border: 1px solid var(--border); border-radius: 999px; padding: 4px 14px; font-size: 13px; background: var(--secondary); }
+
+/* git flow */
+.gitflow-wrap { margin: 14px 0 18px; border: 1px solid var(--border); border-radius: 12px; padding: 14px; background: color-mix(in srgb, var(--card) 70%, var(--background)); }
+.gitflow { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding-bottom: 4px; }
+.gf-node { flex: 1 0 130px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); padding: 10px 12px; }
+.gf-title { font-weight: 700; font-size: 13px; }
+.gf-sub { font-size: 11px; color: var(--muted-foreground); font-family: var(--font-mono); margin-top: 3px; }
+.gf-arrow { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 6px; color: var(--primary); font-size: 12px; white-space: nowrap; }
+.gf-arrow small { color: var(--muted-foreground); font-size: 10px; }
+.gitflow-return { margin-top: 10px; font-size: 12.5px; color: var(--muted-foreground); }
+
+.hidden { display: none !important; }
+@media (max-width: 640px) {
+  .tagsline { margin-left: 0; width: 100%; }
+  .arch-arrow { font-size: 14px; }
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>DriveGit — read the code</h1>
+    <p class="lede">Học Git bằng cách đọc DriveGit: <b>9 bài ngắn</b> theo đúng thứ tự đọc code, mỗi bài có sơ đồ, đoạn code thật kèm chú thích, commit liên quan và câu tự kiểm tra. Sau đó là timeline 29 commit, kiến trúc và bảng tra cứu.</p>
+  </header>
+
+  <nav class="topnav">
+    <a href="#path">Lộ trình</a>
+    <a href="#lesson-1">Bắt đầu bài 1</a>
+    <a href="#timeline">Timeline</a>
+    <a href="#architecture">Architecture</a>
+    <a href="#commands">Command map</a>
+    <a href="#architecture-methods">Files &amp; methods</a>
+    <a href="#libraries">Libraries</a>
+  </nav>
+
+  <section id="path">
+    <h2>Lộ trình học (9 bài)</h2>
+    <p class="hint">Đi từng bài theo thứ tự: mỗi bài dạy một khái niệm Git bằng đúng đoạn code DriveGit đang chạy. Code trích trực tiếp từ file nguồn hiện tại, dòng quan trọng được tô sáng và chú thích.</p>
+    <div class="path"><a href="#lesson-1">1. Object: nội dung là địa chỉ</a><a href="#lesson-2">2. Index: staging area</a><a href="#lesson-3">3. Commit: snapshot + con trỏ cha</a><a href="#lesson-4">4. Status: ba trạng thái</a><a href="#lesson-5">5. History: đi ngược chuỗi parent</a><a href="#lesson-6">6. Diff: so hai manifest</a><a href="#lesson-7">7. Checkout: ghi đè có kiểm soát</a><a href="#lesson-8">8. Remote: interface, không phải giao thức</a><a href="#lesson-9">9. Google Drive chỉ là một implementation</a></div>
+    <section class="lesson" id="lesson-1">
+  <div class="lesson-head">
+    <span class="step">1</span>
+    <h3>Object: nội dung là địa chỉ</h3>
+    <span class="git-badge">Git: object database (blob + SHA)</span>
+  </div>
+  <p class="why">Git không đặt tên file theo đường dẫn mà theo <b>hash nội dung</b>. DriveGit làm đúng vậy với SHA-256: cùng nội dung → cùng object, không lưu hai lần.</p>
+  <div class="flow"><div class="flow-node">bytes của file</div><div class="flow-arrow"><small>hash</small><b>▶</b></div><div class="flow-node">SHA-256</div><div class="flow-arrow"><small>gán tên</small><b>▶</b></div><div class="flow-node">objects/ab/cdef…</div><div class="flow-arrow"><small>tra cứu</small><b>▶</b></div><div class="flow-node">đọc lại</div></div>
+  <div class="snippet"><div class="snip-path">src/DriveGit.Core/ObjectStore.cs <a href="#file-ObjectStore-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">17</span>&nbsp;&nbsp;&nbsp;&nbsp;}</span><span class="line"><span class="ln">18</span></span><span class="line"><span class="ln">19</span>&nbsp;&nbsp;&nbsp;&nbsp;///&nbsp;&lt;summary&gt;Compute&nbsp;the&nbsp;SHA-256&nbsp;hash&nbsp;of&nbsp;&lt;paramref&nbsp;name=&quot;content&quot;/&gt;&nbsp;as&nbsp;lowercase&nbsp;hex.&lt;/summary&gt;</span><span class="line hl"><span class="ln">20</span>&nbsp;&nbsp;&nbsp;&nbsp;public&nbsp;static&nbsp;string&nbsp;ComputeHash(byte[]&nbsp;content)</span><span class="line"><span class="ln">21</span>&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line"><span class="ln">22</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ArgumentNullException.ThrowIfNull(content);</span><span class="line"><span class="ln">23</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;return&nbsp;Convert.ToHexStringLower(SHA256.HashData(content));</span></pre><div class="snip-note">Hash chính là tên object: 64 ký tự hex của SHA-256.</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Core/ObjectStore.cs <a href="#file-ObjectStore-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">31</span>&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line"><span class="ln">32</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;hash&nbsp;=&nbsp;ComputeHash(content);</span><span class="line"><span class="ln">33</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;path&nbsp;=&nbsp;PathFor(hash);</span><span class="line hl"><span class="ln">34</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;if&nbsp;(File.Exists(path))</span><span class="line"><span class="ln">35</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line"><span class="ln">36</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;return&nbsp;hash;</span><span class="line"><span class="ln">37</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;}</span></pre><div class="snip-note">Đã có object cùng hash → không ghi lại. Đây là deduplication của Git.</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Core/ObjectStore.cs <a href="#file-ObjectStore-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">51</span>&nbsp;&nbsp;&nbsp;&nbsp;public&nbsp;string&nbsp;PathFor(string&nbsp;hash)</span><span class="line"><span class="ln">52</span>&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line"><span class="ln">53</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;normalized&nbsp;=&nbsp;NormalizeHash(hash);</span><span class="line hl"><span class="ln">54</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;return&nbsp;Path.Combine(_objectsDirectory,&nbsp;normalized[..2],&nbsp;normalized[2..]);</span><span class="line"><span class="ln">55</span>&nbsp;&nbsp;&nbsp;&nbsp;}</span><span class="line"><span class="ln">56</span></span><span class="line"><span class="ln">57</span>&nbsp;&nbsp;&nbsp;&nbsp;internal&nbsp;static&nbsp;string&nbsp;NormalizeHash(string&nbsp;hash)</span></pre><div class="snip-note">Fan-out 2 ký tự đầu (objects/ab/…) để một thư mục không chứa quá nhiều file.</div></div>
+  <div class="lesson-foot">
+    <div class="commits-line"><span>Commit liên quan:</span> <a class="commit-chip" href="#c-c2f356e">#c2f356e</a></div>
+    <details class="check"><summary>❓ Sửa 1 byte trong file thì chuyện gì xảy ra?</summary><p>SHA-256 hoàn toàn khác → hash mới → object mới được lưu; object cũ vẫn còn cho tới khi không ai tham chiếu.</p></details>
+  </div>
+  <div class="lesson-nav"><span></span><a href="#lesson-2">Bài 2 ▶</a></div>
+</section><section class="lesson" id="lesson-2">
+  <div class="lesson-head">
+    <span class="step">2</span>
+    <h3>Index: staging area</h3>
+    <span class="git-badge">Git: index / staging area</span>
+  </div>
+  <p class="why">Git tách <b>add</b> khỏi <b>commit</b> qua index. DriveGit lưu index bằng JSON đọc được: <code>{ branch, head, staged }</code>.</p>
+  <div class="flow"><div class="flow-node">working tree</div><div class="flow-arrow"><small>add</small><b>▶</b></div><div class="flow-node">index.json</div><div class="flow-arrow"><small>commit</small><b>▶</b></div><div class="flow-node">commit</div></div>
+  <div class="snippet"><div class="snip-path">src/DriveGit.Core/RepositoryIndex.cs <a href="#file-RepositoryIndex-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">27</span></span><span class="line"><span class="ln">28</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;staged&nbsp;=&nbsp;new&nbsp;Dictionary&lt;string,&nbsp;string&gt;(StringComparer.Ordinal);</span><span class="line"><span class="ln">29</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;stagedElement&nbsp;=&nbsp;default(JsonElement);</span><span class="line hl"><span class="ln">30</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;hasStaged&nbsp;=&nbsp;root.TryGetProperty(&quot;staged&quot;,&nbsp;out&nbsp;stagedElement)</span><span class="line"><span class="ln">31</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;||&nbsp;root.TryGetProperty(&quot;entries&quot;,&nbsp;out&nbsp;stagedElement);</span><span class="line"><span class="ln">32</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;if&nbsp;(hasStaged&nbsp;&amp;&amp;&nbsp;stagedElement.ValueKind&nbsp;==&nbsp;JsonValueKind.Object)</span><span class="line"><span class="ln">33</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{</span></pre><div class="snip-note">Đọc key mới <code>staged</code>, vẫn chấp nhận key cũ <code>entries</code> (tương thích ngược).</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Core/StagingService.cs <a href="#file-StagingService-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">34</span></span><span class="line"><span class="ln">35</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;foreach&nbsp;(var&nbsp;input&nbsp;in&nbsp;pathList)</span><span class="line"><span class="ln">36</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line hl"><span class="ln">37</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;if&nbsp;(IsRepositoryRootInput(root,&nbsp;input))</span><span class="line"><span class="ln">38</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line"><span class="ln">39</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;staged.Clear();</span><span class="line"><span class="ln">40</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;foreach&nbsp;(var&nbsp;(relativePath,&nbsp;fullPath)&nbsp;in&nbsp;SnapshotService.EnumerateWorkingFiles(root))</span></pre><div class="snip-note"><code>add .</code> là trường hợp đặc biệt: xóa staged set rồi dựng lại từ working tree → file đã xoá cũng được stage.</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Core/StagingService.cs <a href="#file-StagingService-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">54</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;sorted&nbsp;=&nbsp;new&nbsp;Dictionary&lt;string,&nbsp;string&gt;(</span><span class="line"><span class="ln">55</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;staged.OrderBy(kv&nbsp;=&gt;&nbsp;kv.Key,&nbsp;StringComparer.Ordinal),</span><span class="line"><span class="ln">56</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;StringComparer.Ordinal);</span><span class="line hl"><span class="ln">57</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;new&nbsp;RepositoryIndex(branch,&nbsp;index.Head,&nbsp;sorted).Save(driveGitDir);</span><span class="line"><span class="ln">58</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;return&nbsp;sorted;</span><span class="line"><span class="ln">59</span>&nbsp;&nbsp;&nbsp;&nbsp;}</span><span class="line"><span class="ln">60</span></span></pre><div class="snip-note">Kết quả add được ghi xuống index.json, sắp xếp để ổn định.</div></div>
+  <div class="lesson-foot">
+    <div class="commits-line"><span>Commit liên quan:</span> <a class="commit-chip" href="#c-8b267e7">#8b267e7</a><a class="commit-chip" href="#c-966cd47">#966cd47</a></div>
+    <details class="check"><summary>❓ <code>add file.txt</code> rồi xoá file đó khỏi đĩa, <code>status</code> nói gì?</summary><p>Vẫn còn trong staged set (index giữ hash cũ) → hiển thị ở nhóm staged deleted; muốn stage việc xoá phải <code>add .</code> hoặc <code>add</code> đường dẫn đó lần nữa.</p></details>
+  </div>
+  <div class="lesson-nav"><a href="#lesson-1">◀ Bài 1</a><a href="#lesson-3">Bài 3 ▶</a></div>
+</section><section class="lesson" id="lesson-3">
+  <div class="lesson-head">
+    <span class="step">3</span>
+    <h3>Commit: snapshot + con trỏ cha</h3>
+    <span class="git-badge">Git: commit object, parent chain, ref</span>
+  </div>
+  <p class="why">Commit của DriveGit là một JSON chứa parent, branch, timestamp, message và map <code>đường dẫn → hash</code>. Id = SHA-256 của chính JSON đó (trừ trường id).</p>
+  <div class="flow"><div class="flow-node">index staged</div><div class="flow-arrow"><small>WriteCommit</small><b>▶</b></div><div class="flow-node">commits/&lt;id&gt;.json</div><div class="flow-arrow"><small>trỏ tới</small><b>▶</b></div><div class="flow-node">refs/branches/main</div><div class="flow-arrow"><small>sẵn sàng commit tiếp</small><b>▶</b></div><div class="flow-node">index reset</div></div>
+  <div class="snippet"><div class="snip-path">src/DriveGit.Core/SnapshotService.cs <a href="#file-SnapshotService-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">37</span>&nbsp;&nbsp;&nbsp;&nbsp;}</span><span class="line"><span class="ln">38</span></span><span class="line"><span class="ln">39</span>&nbsp;&nbsp;&nbsp;&nbsp;///&nbsp;&lt;summary&gt;Create&nbsp;a&nbsp;commit&nbsp;from&nbsp;the&nbsp;entries&nbsp;currently&nbsp;staged&nbsp;in&nbsp;the&nbsp;index.&lt;/summary&gt;</span><span class="line hl"><span class="ln">40</span>&nbsp;&nbsp;&nbsp;&nbsp;public&nbsp;CommitManifest&nbsp;CommitStaged(string&nbsp;repositoryDirectory,&nbsp;string&nbsp;message)</span><span class="line"><span class="ln">41</span>&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line"><span class="ln">42</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ArgumentNullException.ThrowIfNull(repositoryDirectory);</span><span class="line"><span class="ln">43</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;root&nbsp;=&nbsp;Path.GetFullPath(repositoryDirectory);</span></pre><div class="snip-note">Commit chỉ chụp những gì đang staged; rỗng thì ném lỗi.</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Core/SnapshotService.cs <a href="#file-SnapshotService-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">68</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;?&nbsp;$&quot;Snapshot&nbsp;{timestamp:yyyy-MM-dd&nbsp;HH:mm:ss}&nbsp;UTC&quot;</span><span class="line"><span class="ln">69</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;:&nbsp;message;</span><span class="line"><span class="ln">70</span></span><span class="line hl"><span class="ln">71</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;canonical&nbsp;=&nbsp;JsonSerializer.Serialize(new&nbsp;{&nbsp;parent,&nbsp;branch,&nbsp;timestamp,&nbsp;message&nbsp;=&nbsp;effectiveMessage,&nbsp;entries&nbsp;});</span><span class="line"><span class="ln">72</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;id&nbsp;=&nbsp;ObjectStore.ComputeHash(Encoding.UTF8.GetBytes(canonical));</span><span class="line"><span class="ln">73</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;manifest&nbsp;=&nbsp;new&nbsp;CommitManifest(id,&nbsp;parent,&nbsp;branch,&nbsp;timestamp,&nbsp;effectiveMessage,&nbsp;entries);</span><span class="line"><span class="ln">74</span></span></pre><div class="snip-note">Id được tính từ nội dung chuẩn hoá → cùng dữ liệu commit luôn ra cùng id.</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Core/SnapshotService.cs <a href="#file-SnapshotService-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">80</span></span><span class="line"><span class="ln">81</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;refPath&nbsp;=&nbsp;Path.Combine(driveGitDir,&nbsp;&quot;refs&quot;,&nbsp;&quot;branches&quot;,&nbsp;branch);</span><span class="line"><span class="ln">82</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Directory.CreateDirectory(Path.GetDirectoryName(refPath)!);</span><span class="line hl"><span class="ln">83</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;File.WriteAllText(refPath,&nbsp;id&nbsp;+&nbsp;Environment.NewLine);</span><span class="line"><span class="ln">84</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;new&nbsp;RepositoryIndex(branch,&nbsp;id,&nbsp;entries).Save(driveGitDir);</span><span class="line"><span class="ln">85</span></span><span class="line"><span class="ln">86</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;return&nbsp;manifest;</span></pre><div class="snip-note">Ref nhánh chỉ là file một dòng chứa id commit mới nhất.</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Core/SnapshotService.cs <a href="#file-SnapshotService-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">81</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;refPath&nbsp;=&nbsp;Path.Combine(driveGitDir,&nbsp;&quot;refs&quot;,&nbsp;&quot;branches&quot;,&nbsp;branch);</span><span class="line"><span class="ln">82</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Directory.CreateDirectory(Path.GetDirectoryName(refPath)!);</span><span class="line"><span class="ln">83</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;File.WriteAllText(refPath,&nbsp;id&nbsp;+&nbsp;Environment.NewLine);</span><span class="line hl"><span class="ln">84</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;new&nbsp;RepositoryIndex(branch,&nbsp;id,&nbsp;entries).Save(driveGitDir);</span><span class="line"><span class="ln">85</span></span><span class="line"><span class="ln">86</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;return&nbsp;manifest;</span><span class="line"><span class="ln">87</span>&nbsp;&nbsp;&nbsp;&nbsp;}</span></pre><div class="snip-note">Index được cập nhật về đúng entries vừa commit.</div></div>
+  <div class="lesson-foot">
+    <div class="commits-line"><span>Commit liên quan:</span> <a class="commit-chip" href="#c-d0f518a">#d0f518a</a><a class="commit-chip" href="#c-8b267e7">#8b267e7</a><a class="commit-chip" href="#c-966cd47">#966cd47</a></div>
+    <details class="check"><summary>❓ Cùng nội dung file, cùng message, cùng timestamp thì id có trùng không?</summary><p>Có. Id là hash của JSON chuẩn hoá (parent, branch, timestamp, message, entries); khác bất kỳ trường nào là khác id. Timestamp thật đổi mỗi lần nên thực tế id luôn mới.</p></details>
+  </div>
+  <div class="lesson-nav"><a href="#lesson-2">◀ Bài 2</a><a href="#lesson-4">Bài 4 ▶</a></div>
+</section><section class="lesson" id="lesson-4">
+  <div class="lesson-head">
+    <span class="step">4</span>
+    <h3>Status: ba trạng thái</h3>
+    <span class="git-badge">Git: HEAD ↔ index ↔ working tree</span>
+  </div>
+  <p class="why">`git status` là phép so ba lớp. DriveGit làm đúng vậy: <b>staged</b> = HEAD → index, <b>unstaged</b> = index → working tree.</p>
+  <div class="flow"><div class="flow-node">HEAD (commit)</div><div class="flow-arrow"><small>staged</small><b>▶</b></div><div class="flow-node">index.json</div><div class="flow-arrow"><small>unstaged</small><b>▶</b></div><div class="flow-node">working tree</div></div>
+  <div class="snippet"><div class="snip-path">src/DriveGit.Core/StatusService.cs <a href="#file-StatusService-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">32</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;headId&nbsp;=&nbsp;ReadRef(driveGitDir,&nbsp;branch);</span><span class="line"><span class="ln">33</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;index&nbsp;=&nbsp;RepositoryIndex.Load(driveGitDir);</span><span class="line"><span class="ln">34</span></span><span class="line hl"><span class="ln">35</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;IReadOnlyDictionary&lt;string,&nbsp;string&gt;&nbsp;committed&nbsp;=&nbsp;headId&nbsp;is&nbsp;null</span><span class="line"><span class="ln">36</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;?&nbsp;new&nbsp;Dictionary&lt;string,&nbsp;string&gt;()</span><span class="line"><span class="ln">37</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;:&nbsp;_history.Load(root,&nbsp;headId).Entries;</span><span class="line"><span class="ln">38</span></span></pre><div class="snip-note">Lớp thứ nhất: entries của commit HEAD (chưa có commit thì rỗng).</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Core/StatusService.cs <a href="#file-StatusService-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">42</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;working[relativePath]&nbsp;=&nbsp;ObjectStore.ComputeHash(File.ReadAllBytes(fullPath));</span><span class="line"><span class="ln">43</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;}</span><span class="line"><span class="ln">44</span></span><span class="line hl"><span class="ln">45</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;staged&nbsp;=&nbsp;Compare(committed,&nbsp;index.Staged);</span><span class="line"><span class="ln">46</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;unstaged&nbsp;=&nbsp;Compare(index.Staged,&nbsp;working);</span><span class="line"><span class="ln">47</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;return&nbsp;new&nbsp;RepositoryStatus(</span><span class="line"><span class="ln">48</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;branch,</span></pre><div class="snip-note">Lớp thứ hai: cái gì đã add kể từ HEAD.</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Core/StatusService.cs <a href="#file-StatusService-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">43</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;}</span><span class="line"><span class="ln">44</span></span><span class="line"><span class="ln">45</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;staged&nbsp;=&nbsp;Compare(committed,&nbsp;index.Staged);</span><span class="line hl"><span class="ln">46</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;unstaged&nbsp;=&nbsp;Compare(index.Staged,&nbsp;working);</span><span class="line"><span class="ln">47</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;return&nbsp;new&nbsp;RepositoryStatus(</span><span class="line"><span class="ln">48</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;branch,</span><span class="line"><span class="ln">49</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;headId,</span></pre><div class="snip-note">Lớp thứ ba: cái gì đổi trên đĩa nhưng chưa add.</div></div>
+  <div class="lesson-foot">
+    <div class="commits-line"><span>Commit liên quan:</span> <a class="commit-chip" href="#c-8b267e7">#8b267e7</a><a class="commit-chip" href="#c-966cd47">#966cd47</a></div>
+    <details class="check"><summary>❓ File vừa <code>add</code> xong lại sửa tiếp thì hiện ở đâu?</summary><p>Cả hai: bản đã add nằm ở staged, bản mới trên đĩa nằm ở unstaged (modified) cho tới khi add lại.</p></details>
+  </div>
+  <div class="lesson-nav"><a href="#lesson-3">◀ Bài 3</a><a href="#lesson-5">Bài 5 ▶</a></div>
+</section><section class="lesson" id="lesson-5">
+  <div class="lesson-head">
+    <span class="step">5</span>
+    <h3>History: đi ngược chuỗi parent</h3>
+    <span class="git-badge">Git: git log, short hash</span>
+  </div>
+  <p class="why">Lịch sử chỉ là đi từ ref nhánh theo trường <code>parent</code>. Có guard chống vòng lặp vì manifest hỏng có thể trỏ vòng.</p>
+  <div class="flow"><div class="flow-node">HEAD</div><div class="flow-arrow"><small>đọc tên nhánh</small><b>▶</b></div><div class="flow-node">refs/branches/main</div><div class="flow-arrow"><small>nạp</small><b>▶</b></div><div class="flow-node">commit mới nhất</div><div class="flow-arrow"><small>parent</small><b>▶</b></div><div class="flow-node">commit cha</div></div>
+  <div class="snippet"><div class="snip-path">src/DriveGit.Core/HistoryService.cs <a href="#file-HistoryService-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">25</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;result&nbsp;=&nbsp;new&nbsp;List&lt;CommitManifest&gt;();</span><span class="line"><span class="ln">26</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;visited&nbsp;=&nbsp;new&nbsp;HashSet&lt;string&gt;(StringComparer.Ordinal);</span><span class="line"><span class="ln">27</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;current&nbsp;=&nbsp;ReadRef(driveGitDir,&nbsp;branch);</span><span class="line hl"><span class="ln">28</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;while&nbsp;(!string.IsNullOrWhiteSpace(current))</span><span class="line"><span class="ln">29</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line"><span class="ln">30</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;if&nbsp;(!visited.Add(current))</span><span class="line"><span class="ln">31</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{</span></pre><div class="snip-note">Đi ngược tới khi hết parent (commit gốc).</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Core/HistoryService.cs <a href="#file-HistoryService-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">27</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;current&nbsp;=&nbsp;ReadRef(driveGitDir,&nbsp;branch);</span><span class="line"><span class="ln">28</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;while&nbsp;(!string.IsNullOrWhiteSpace(current))</span><span class="line"><span class="ln">29</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line hl"><span class="ln">30</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;if&nbsp;(!visited.Add(current))</span><span class="line"><span class="ln">31</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line"><span class="ln">32</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;throw&nbsp;new&nbsp;InvalidOperationException($&quot;Corrupt&nbsp;history:&nbsp;commit&nbsp;{current}&nbsp;appears&nbsp;twice.&quot;);</span><span class="line"><span class="ln">33</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;}</span></pre><div class="snip-note">Gặp lại id đã thấy = dữ liệu hỏng → báo lỗi thay vì treo.</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Core/HistoryService.cs <a href="#file-HistoryService-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">41</span>&nbsp;&nbsp;&nbsp;&nbsp;}</span><span class="line"><span class="ln">42</span></span><span class="line"><span class="ln">43</span>&nbsp;&nbsp;&nbsp;&nbsp;///&nbsp;&lt;summary&gt;Resolve&nbsp;a&nbsp;full&nbsp;snapshot&nbsp;id&nbsp;or&nbsp;a&nbsp;unique&nbsp;hex&nbsp;prefix&nbsp;(minimum&nbsp;4&nbsp;characters)&nbsp;to&nbsp;a&nbsp;full&nbsp;id.&lt;/summary&gt;</span><span class="line hl"><span class="ln">44</span>&nbsp;&nbsp;&nbsp;&nbsp;public&nbsp;string&nbsp;ResolveId(string&nbsp;repositoryDirectory,&nbsp;string&nbsp;idPrefix)</span><span class="line"><span class="ln">45</span>&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line"><span class="ln">46</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ArgumentNullException.ThrowIfNull(repositoryDirectory);</span><span class="line"><span class="ln">47</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ArgumentNullException.ThrowIfNull(idPrefix);</span></pre><div class="snip-note">Cho phép gõ tiền tố ≥4 ký tự như short hash của Git; khớp 0 hoặc nhiều ứng viên đều lỗi.</div></div>
+  <div class="lesson-foot">
+    <div class="commits-line"><span>Commit liên quan:</span> <a class="commit-chip" href="#c-425fe66">#425fe66</a><a class="commit-chip" href="#c-89eb929">#89eb929</a></div>
+    <details class="check"><summary>❓ Vì sao <code>resolveId</code> phải chặn trường hợp khớp nhiều commit?</summary><p>Vì tiền tố ngắn có thể trùng: phải báo ambiguous để người dùng gõ dài hơn, tránh chọn sai commit.</p></details>
+  </div>
+  <div class="lesson-nav"><a href="#lesson-4">◀ Bài 4</a><a href="#lesson-6">Bài 6 ▶</a></div>
+</section><section class="lesson" id="lesson-6">
+  <div class="lesson-head">
+    <span class="step">6</span>
+    <h3>Diff: so hai manifest</h3>
+    <span class="git-badge">Git: diff hai commit</span>
+  </div>
+  <p class="why">Không cần thuật toán diff văn bản để biết file nào đổi: so hai map <code>path → hash</code> là đủ (Added / Removed / Changed / Unchanged).</p>
+  <div class="flow"><div class="flow-node">manifest A</div><div class="flow-arrow"><small>nạp</small><b>▶</b></div><div class="flow-node">manifest B</div><div class="flow-arrow"><small>so theo path + hash</small><b>▶</b></div><div class="flow-node">Added · Removed · Changed</div></div>
+  <div class="snippet"><div class="snip-path">src/DriveGit.Core/DiffService.cs <a href="#file-DiffService-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">21</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;_history&nbsp;=&nbsp;history;</span><span class="line"><span class="ln">22</span>&nbsp;&nbsp;&nbsp;&nbsp;}</span><span class="line"><span class="ln">23</span></span><span class="line hl"><span class="ln">24</span>&nbsp;&nbsp;&nbsp;&nbsp;public&nbsp;SnapshotDiff&nbsp;Compare(string&nbsp;repositoryDirectory,&nbsp;string&nbsp;fromId,&nbsp;string&nbsp;toId)</span><span class="line"><span class="ln">25</span>&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line"><span class="ln">26</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ArgumentNullException.ThrowIfNull(repositoryDirectory);</span><span class="line"><span class="ln">27</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;from&nbsp;=&nbsp;_history.Load(repositoryDirectory,&nbsp;fromId);</span></pre><div class="snip-note">Nạp hai manifest rồi so tập hợp.</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Core/DiffService.cs <a href="#file-DiffService-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">35</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.Where(k&nbsp;=&gt;&nbsp;!to.Entries.ContainsKey(k))</span><span class="line"><span class="ln">36</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.OrderBy(k&nbsp;=&gt;&nbsp;k,&nbsp;StringComparer.Ordinal)</span><span class="line"><span class="ln">37</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.ToList();</span><span class="line hl"><span class="ln">38</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;changed&nbsp;=&nbsp;from.Entries</span><span class="line"><span class="ln">39</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.Where(p&nbsp;=&gt;&nbsp;to.Entries.TryGetValue(p.Key,&nbsp;out&nbsp;var&nbsp;hash)&nbsp;&amp;&amp;&nbsp;hash&nbsp;!=&nbsp;p.Value)</span><span class="line"><span class="ln">40</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.Select(p&nbsp;=&gt;&nbsp;p.Key)</span><span class="line"><span class="ln">41</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.OrderBy(k&nbsp;=&gt;&nbsp;k,&nbsp;StringComparer.Ordinal)</span></pre><div class="snip-note">Cùng đường dẫn nhưng hash khác → Changed. Đổi nội dung file không phải Added+Removed.</div></div>
+  <div class="lesson-foot">
+    <div class="commits-line"><span>Commit liên quan:</span> <a class="commit-chip" href="#c-89eb929">#89eb929</a></div>
+    <details class="check"><summary>❓ Đổi nội dung một file thì nó vào nhóm nào?</summary><p>Changed (cùng path, khác hash). Added/Removed chỉ khi path xuất hiện/mất hẳn.</p></details>
+  </div>
+  <div class="lesson-nav"><a href="#lesson-5">◀ Bài 5</a><a href="#lesson-7">Bài 7 ▶</a></div>
+</section><section class="lesson" id="lesson-7">
+  <div class="lesson-head">
+    <span class="step">7</span>
+    <h3>Checkout: ghi đè có kiểm soát</h3>
+    <span class="git-badge">Git: git checkout / restore</span>
+  </div>
+  <p class="why">Restore là thao tác <b>phá huỷ</b>: xoá file thừa, ghi lại file từ object store. DriveGit validate đường dẫn trước khi chạm đĩa để không thoát ra ngoài repo.</p>
+  <div class="flow"><div class="flow-node">manifest</div><div class="flow-arrow"><small>trước</small><b>▶</b></div><div class="flow-node">validate path</div><div class="flow-arrow"><small>working tree</small><b>▶</b></div><div class="flow-node">xoá file thừa</div><div class="flow-arrow"><small>rồi</small><b>▶</b></div><div class="flow-node">ghi file từ objects</div><div class="flow-arrow"><small>cuối</small><b>▶</b></div><div class="flow-node">dọn thư mục rỗng</div></div>
+  <div class="snippet"><div class="snip-path">src/DriveGit.Core/RestoreService.cs <a href="#file-RestoreService-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">28</span></span><span class="line"><span class="ln">29</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;foreach&nbsp;(var&nbsp;path&nbsp;in&nbsp;manifest.Entries.Keys)</span><span class="line"><span class="ln">30</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line hl"><span class="ln">31</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ValidateEntryPath(path);</span><span class="line"><span class="ln">32</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;}</span><span class="line"><span class="ln">33</span></span><span class="line"><span class="ln">34</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;foreach&nbsp;(var&nbsp;(relativePath,&nbsp;fullPath)&nbsp;in&nbsp;SnapshotService.EnumerateWorkingFiles(root).ToList())</span></pre><div class="snip-note">Chống path traversal từ manifest bị sửa tay: không <code>..</code>, không tuyệt đối, không <code>.drivegit</code>.</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Core/RestoreService.cs <a href="#file-RestoreService-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">33</span></span><span class="line"><span class="ln">34</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;foreach&nbsp;(var&nbsp;(relativePath,&nbsp;fullPath)&nbsp;in&nbsp;SnapshotService.EnumerateWorkingFiles(root).ToList())</span><span class="line"><span class="ln">35</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line hl"><span class="ln">36</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;if&nbsp;(!manifest.Entries.ContainsKey(relativePath))</span><span class="line"><span class="ln">37</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line"><span class="ln">38</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;File.Delete(fullPath);</span><span class="line"><span class="ln">39</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;}</span></pre><div class="snip-note">File không có trong snapshot bị xoá thật — vì sao checkout nguy hiểm.</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Core/RestoreService.cs <a href="#file-RestoreService-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">43</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line"><span class="ln">44</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;destination&nbsp;=&nbsp;Path.Combine(root,&nbsp;relativePath.Replace(&#x27;/&#x27;,&nbsp;Path.DirectorySeparatorChar));</span><span class="line"><span class="ln">45</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Directory.CreateDirectory(Path.GetDirectoryName(destination)!);</span><span class="line hl"><span class="ln">46</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;File.WriteAllBytes(destination,&nbsp;_store.Read(hash));</span><span class="line"><span class="ln">47</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;}</span><span class="line"><span class="ln">48</span></span><span class="line"><span class="ln">49</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;RemoveEmptyDirectories(root);</span></pre><div class="snip-note">Nội dung lấy từ object store, không lấy từ mạng hay file khác.</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Core/RestoreService.cs <a href="#file-RestoreService-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">46</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;File.WriteAllBytes(destination,&nbsp;_store.Read(hash));</span><span class="line"><span class="ln">47</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;}</span><span class="line"><span class="ln">48</span></span><span class="line hl"><span class="ln">49</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;RemoveEmptyDirectories(root);</span><span class="line"><span class="ln">50</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;return&nbsp;manifest;</span><span class="line"><span class="ln">51</span>&nbsp;&nbsp;&nbsp;&nbsp;}</span><span class="line"><span class="ln">52</span></span></pre><div class="snip-note">Dọn thư mục rỗng sau khi xoá file, bỏ qua .drivegit/.</div></div>
+  <div class="lesson-foot">
+    <div class="commits-line"><span>Commit liên quan:</span> <a class="commit-chip" href="#c-425fe66">#425fe66</a><a class="commit-chip" href="#c-89eb929">#89eb929</a></div>
+    <details class="check"><summary>❓ Tại sao phải validate toàn bộ entry trước khi xoá/ghi?</summary><p>Để nếu manifest có một đường dẫn xấu thì hỏng ngay từ đầu, không để working tree bị xoá nửa chừng rồi mới phát hiện.</p></details>
+  </div>
+  <div class="lesson-nav"><a href="#lesson-6">◀ Bài 6</a><a href="#lesson-8">Bài 8 ▶</a></div>
+</section><section class="lesson" id="lesson-8">
+  <div class="lesson-head">
+    <span class="step">8</span>
+    <h3>Remote: interface, không phải giao thức</h3>
+    <span class="git-badge">Git: remote, push, pull</span>
+  </div>
+  <p class="why">Git dùng giao thức riêng để truyền packfile. DriveGit đơn giản hơn: remote là <code>IRemoteStore</i> (List/Upload/Download) — thư mục local hay Google Drive đều như nhau với <code>SyncService</code>.</p>
+  <div class="flow"><div class="flow-node">SyncService</div><div class="flow-arrow"><small>List · Upload · Download</small><b>▶</b></div><div class="flow-node">IRemoteStore</div><div class="flow-arrow"><small>hoặc</small><b>▶</b></div><div class="flow-node">LocalFolder</div><div class="flow-arrow"><small>hoặc</small><b>▶</b></div><div class="flow-node">Google Drive</div></div>
+  <div class="snippet"><div class="snip-path">src/DriveGit.Core/Remote/IRemoteStore.cs <a href="#file-IRemoteStore-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">13</span></span><span class="line"><span class="ln">14</span>&nbsp;&nbsp;&nbsp;&nbsp;Task&nbsp;UploadAsync(string&nbsp;relativePath,&nbsp;byte[]&nbsp;content,&nbsp;CancellationToken&nbsp;cancellationToken&nbsp;=&nbsp;default);</span><span class="line"><span class="ln">15</span></span><span class="line hl"><span class="ln">16</span>&nbsp;&nbsp;&nbsp;&nbsp;Task&lt;byte[]?&gt;&nbsp;DownloadAsync(string&nbsp;relativePath,&nbsp;CancellationToken&nbsp;cancellationToken&nbsp;=&nbsp;default);</span><span class="line"><span class="ln">17</span></span><span class="line"><span class="ln">18</span>&nbsp;&nbsp;&nbsp;&nbsp;Task&nbsp;DeleteAsync(string&nbsp;relativePath,&nbsp;CancellationToken&nbsp;cancellationToken&nbsp;=&nbsp;default);</span><span class="line"><span class="ln">19</span>}</span></pre><div class="snip-note">Hợp đồng chỉ có 3 method; không tồn tại nếu thiếu file → trả null chứ không ném lỗi.</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Core/SyncService.cs <a href="#file-SyncService-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">210</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;relativePath.StartsWith(&quot;objects/&quot;,&nbsp;StringComparison.Ordinal)</span><span class="line"><span class="ln">211</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;||&nbsp;relativePath.StartsWith(&quot;commits/&quot;,&nbsp;StringComparison.Ordinal);</span><span class="line"><span class="ln">212</span></span><span class="line hl"><span class="ln">213</span>&nbsp;&nbsp;&nbsp;&nbsp;private&nbsp;static&nbsp;int&nbsp;WritePriority(string&nbsp;relativePath)&nbsp;=&gt;&nbsp;relativePath&nbsp;switch</span><span class="line"><span class="ln">214</span>&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line"><span class="ln">215</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;_&nbsp;when&nbsp;relativePath.StartsWith(&quot;objects/&quot;,&nbsp;StringComparison.Ordinal)&nbsp;=&gt;&nbsp;0,</span><span class="line"><span class="ln">216</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;_&nbsp;when&nbsp;relativePath.StartsWith(&quot;commits/&quot;,&nbsp;StringComparison.Ordinal)&nbsp;=&gt;&nbsp;1,</span></pre><div class="snip-note">Thứ tự ghi an toàn: objects → commits → index → refs → còn lại. Ref luôn sau object mà nó trỏ tới.</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Core/SyncService.cs <a href="#file-SyncService-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">52</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;remotePath&nbsp;=&nbsp;RemoteMetadataPrefix&nbsp;+&nbsp;relativePath;</span><span class="line"><span class="ln">53</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;if&nbsp;(remoteByPath.ContainsKey(remotePath))</span><span class="line"><span class="ln">54</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line hl"><span class="ln">55</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;if&nbsp;(IsImmutable(relativePath))</span><span class="line"><span class="ln">56</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line"><span class="ln">57</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;skipped++;</span><span class="line"><span class="ln">58</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;continue;</span></pre><div class="snip-note">Object/commit bất biến: đã có bên kia thì bỏ qua, không tải lại.</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Core/SyncService.cs <a href="#file-SyncService-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">97</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Directory.CreateDirectory(Path.Combine(driveGitDir,&nbsp;&quot;refs&quot;,&nbsp;&quot;branches&quot;));</span><span class="line"><span class="ln">98</span></span><span class="line"><span class="ln">99</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;remoteEntries&nbsp;=&nbsp;SelectMetadataEntries(await&nbsp;_remote.ListAsync(cancellationToken))</span><span class="line hl"><span class="ln">100</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.Where(e&nbsp;=&gt;&nbsp;e.RelativePath&nbsp;!=&nbsp;&quot;config.json&quot;&nbsp;&amp;&amp;&nbsp;e.RelativePath&nbsp;!=&nbsp;&quot;mirror.json&quot;)</span><span class="line"><span class="ln">101</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.OrderBy(e&nbsp;=&gt;&nbsp;WritePriority(e.RelativePath))</span><span class="line"><span class="ln">102</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.ThenBy(e&nbsp;=&gt;&nbsp;e.RelativePath,&nbsp;StringComparer.Ordinal)</span><span class="line"><span class="ln">103</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.ToList();</span></pre><div class="snip-note">config.json và mirror.json là dữ liệu riêng của máy → không bao giờ sync chiều nào.</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Core/RemoteUrl.cs <a href="#file-RemoteUrl-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">78</span>&nbsp;&nbsp;&nbsp;&nbsp;public&nbsp;static&nbsp;RemoteUrl?&nbsp;FromConfig(RepositoryConfig&nbsp;config)</span><span class="line"><span class="ln">79</span>&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line"><span class="ln">80</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ArgumentNullException.ThrowIfNull(config);</span><span class="line hl"><span class="ln">81</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;if&nbsp;(!string.IsNullOrWhiteSpace(config.LocalRemotePath))</span><span class="line"><span class="ln">82</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line"><span class="ln">83</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;return&nbsp;new&nbsp;RemoteUrl(RemoteKind.Local,&nbsp;config.LocalRemotePath);</span><span class="line"><span class="ln">84</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;}</span></pre><div class="snip-note">Thứ tự ưu tiên remote: local path → folder id → folder name.</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Core/Remote/RemotePathValidator.cs <a href="#file-RemotePathValidator-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">3</span>///&nbsp;&lt;summary&gt;Validation&nbsp;shared&nbsp;by&nbsp;every&nbsp;remote-store&nbsp;backend&nbsp;for&nbsp;relative&nbsp;paths.&lt;/summary&gt;</span><span class="line"><span class="ln">4</span>public&nbsp;static&nbsp;class&nbsp;RemotePathValidator</span><span class="line"><span class="ln">5</span>{</span><span class="line hl"><span class="ln">6</span>&nbsp;&nbsp;&nbsp;&nbsp;public&nbsp;static&nbsp;void&nbsp;Validate(string&nbsp;relativePath)</span><span class="line"><span class="ln">7</span>&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line"><span class="ln">8</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ArgumentNullException.ThrowIfNull(relativePath);</span><span class="line"><span class="ln">9</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;if&nbsp;(string.IsNullOrWhiteSpace(relativePath)&nbsp;||&nbsp;Path.IsPathRooted(relativePath))</span></pre><div class="snip-note">Mọi backend đều validate đường dẫn tương đối trước khi ghép vào thư mục/Drive.</div></div>
+  <div class="lesson-foot">
+    <div class="commits-line"><span>Commit liên quan:</span> <a class="commit-chip" href="#c-59dc490">#59dc490</a><a class="commit-chip" href="#c-5abcb85">#5abcb85</a><a class="commit-chip" href="#c-97fdaf7">#97fdaf7</a><a class="commit-chip" href="#c-77f05d9">#77f05d9</a><a class="commit-chip" href="#c-d90bb09">#d90bb09</a></div>
+    <details class="check"><summary>❓ Vì sao refs phải ghi sau cùng khi push?</summary><p>Bên nhận có thể thấy ref trỏ tới commit/object chưa tải xong; ghi refs sau cùng đảm bảo dữ liệu nó trỏ tới đã tồn tại.</p></details>
+  </div>
+  <div class="lesson-nav"><a href="#lesson-7">◀ Bài 7</a><a href="#lesson-9">Bài 9 ▶</a></div>
+</section><section class="lesson" id="lesson-9">
+  <div class="lesson-head">
+    <span class="step">9</span>
+    <h3>Google Drive chỉ là một implementation</h3>
+    <span class="git-badge">Git: remote backend cụ thể</span>
+  </div>
+  <p class="why">Thư viện Google nặng và reflection nhiều nên bị nhốt trong project riêng <code>DriveGit.Drive</code>. Core chỉ biết <code>IRemoteStore</code>.</p>
+  <div class="flow"><div class="flow-node">CLI</div><div class="flow-arrow"><small>chọn khi remote là Drive</small><b>▶</b></div><div class="flow-node">DriveGit.Drive</div><div class="flow-arrow"><small>gọi API</small><b>▶</b></div><div class="flow-node">Google.Apis.Drive.v3</div><div class="flow-arrow"><small>mirror .drivegit/</small><b>▶</b></div><div class="flow-node">Drive folder</div></div>
+  <div class="snippet"><div class="snip-path">src/DriveGit.Drive/DrivePathMapper.cs <a href="#file-DrivePathMapper-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">7</span>public&nbsp;static&nbsp;class&nbsp;DrivePathMapper</span><span class="line"><span class="ln">8</span>{</span><span class="line"><span class="ln">9</span>&nbsp;&nbsp;&nbsp;&nbsp;public&nbsp;const&nbsp;string&nbsp;FolderMimeType&nbsp;=&nbsp;&quot;application/vnd.google-apps.folder&quot;;</span><span class="line hl"><span class="ln">10</span>&nbsp;&nbsp;&nbsp;&nbsp;public&nbsp;const&nbsp;string&nbsp;HashAppProperty&nbsp;=&nbsp;&quot;drivegitHash&quot;;</span><span class="line"><span class="ln">11</span></span><span class="line"><span class="ln">12</span>&nbsp;&nbsp;&nbsp;&nbsp;public&nbsp;static&nbsp;bool&nbsp;IsFolder(string?&nbsp;mimeType)&nbsp;=&gt;&nbsp;mimeType&nbsp;==&nbsp;FolderMimeType;</span><span class="line"><span class="ln">13</span></span></pre><div class="snip-note">Hash nội dung được lưu kèm file Drive trong app property <code>drivegitHash</code>.</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Drive/GoogleDriveRemoteStore.cs <a href="#file-GoogleDriveRemoteStore-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">41</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;fileName&nbsp;=&nbsp;segments[^1];</span><span class="line"><span class="ln">42</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;parentPath&nbsp;=&nbsp;string.Join(&quot;/&quot;,&nbsp;segments[..^1]);</span><span class="line"><span class="ln">43</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;parentId&nbsp;=&nbsp;await&nbsp;EnsureFolderChainAsync(parentPath,&nbsp;cancellationToken);</span><span class="line hl"><span class="ln">44</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;existingId&nbsp;=&nbsp;await&nbsp;FindExistingFileAsync(parentId,&nbsp;fileName,&nbsp;cancellationToken);</span><span class="line"><span class="ln">45</span></span><span class="line"><span class="ln">46</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;metadata&nbsp;=&nbsp;new&nbsp;DriveFile</span><span class="line"><span class="ln">47</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{</span></pre><div class="snip-note">Upload = update nếu file đã có, create nếu chưa (giống <code>Put</code> của remote).</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Drive/GoogleDriveRemoteStore.cs <a href="#file-GoogleDriveRemoteStore-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">49</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;MimeType&nbsp;=&nbsp;&quot;application/octet-stream&quot;,</span><span class="line"><span class="ln">50</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;AppProperties&nbsp;=&nbsp;new&nbsp;Dictionary&lt;string,&nbsp;string&gt;</span><span class="line"><span class="ln">51</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line hl"><span class="ln">52</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[DrivePathMapper.HashAppProperty]&nbsp;=&nbsp;ObjectStore.ComputeHash(content),</span><span class="line"><span class="ln">53</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;},</span><span class="line"><span class="ln">54</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;};</span><span class="line"><span class="ln">55</span></span></pre><div class="snip-note">Metadata gắn hash để lần sau khỏi tải file xuống so sánh.</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Drive/GoogleDriveRemoteStore.cs <a href="#file-GoogleDriveRemoteStore-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">132</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;}</span><span class="line"><span class="ln">133</span>&nbsp;&nbsp;&nbsp;&nbsp;}</span><span class="line"><span class="ln">134</span></span><span class="line hl"><span class="ln">135</span>&nbsp;&nbsp;&nbsp;&nbsp;private&nbsp;async&nbsp;Task&lt;string&gt;&nbsp;EnsureFolderChainAsync(string&nbsp;parentPath,&nbsp;CancellationToken&nbsp;cancellationToken)</span><span class="line"><span class="ln">136</span>&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line"><span class="ln">137</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;currentId&nbsp;=&nbsp;_rootFolderId;</span><span class="line"><span class="ln">138</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;if&nbsp;(parentPath.Length&nbsp;==&nbsp;0)</span></pre><div class="snip-note">Drive không có khái niệm &#x27;thư mục chứa file&#x27; tự động: phải đi từng segment tạo/tìm folder id.</div></div><div class="snippet"><div class="snip-path">src/DriveGit.Drive/DrivePathMapper.cs <a href="#file-DrivePathMapper-cs">file đầy đủ ↓</a></div><pre><span class="line"><span class="ln">30</span>&nbsp;&nbsp;&nbsp;&nbsp;///&nbsp;(&lt;c&gt;objects/ab/cdef...&lt;/c&gt;)&nbsp;or&nbsp;a&nbsp;commit&nbsp;id&nbsp;from&nbsp;a&nbsp;commit&nbsp;file&nbsp;name</span><span class="line"><span class="ln">31</span>&nbsp;&nbsp;&nbsp;&nbsp;///&nbsp;(&lt;c&gt;commits/&amp;lt;id&amp;gt;.json&lt;/c&gt;);&nbsp;&lt;c&gt;null&lt;/c&gt;&nbsp;for&nbsp;any&nbsp;other&nbsp;path.</span><span class="line"><span class="ln">32</span>&nbsp;&nbsp;&nbsp;&nbsp;///&nbsp;&lt;/summary&gt;</span><span class="line hl"><span class="ln">33</span>&nbsp;&nbsp;&nbsp;&nbsp;public&nbsp;static&nbsp;string?&nbsp;DeriveHash(string&nbsp;relativePath)</span><span class="line"><span class="ln">34</span>&nbsp;&nbsp;&nbsp;&nbsp;{</span><span class="line"><span class="ln">35</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;var&nbsp;segments&nbsp;=&nbsp;relativePath.Split(&#x27;/&#x27;);</span><span class="line"><span class="ln">36</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;if&nbsp;(segments.Length&nbsp;==&nbsp;3</span></pre><div class="snip-note">Nếu app property mất, hash vẫn suy ra được từ path object/commit.</div></div>
+  <div class="lesson-foot">
+    <div class="commits-line"><span>Commit liên quan:</span> <a class="commit-chip" href="#c-f4ffe79">#f4ffe79</a><a class="commit-chip" href="#c-0c95340">#0c95340</a><a class="commit-chip" href="#c-c6c1211">#c6c1211</a></div>
+    <details class="check"><summary>❓ Vì sao GoogleDriveRemoteStore không nằm trong DriveGit.Core?</summary><p>Core phải độc lập với backend và giữ zero NuGet; Google client kéo theo nhiều dependency + reflection nên ở project riêng, chỉ CLI biết cả hai.</p></details>
+  </div>
+  <div class="lesson-nav"><a href="#lesson-8">◀ Bài 8</a><span></span></div>
+</section>
+  </section>
+
+  <section id="timeline">
+    <h2>Commit timeline</h2>
+    <p class="hint">Lịch sử thật của repo, mới nhất ở dưới cùng của danh sách (đọc từ trên xuống là theo thời gian). Mở một commit để xem idea + files, hoặc bấm chip để lọc.</p>
+    <div id="chips" style="display:flex;gap:6px;flex-wrap:wrap;"><button class="chip active" data-f="all" type="button">All commits</button><button class="chip" data-f="cli" type="button">CLI</button><button class="chip" data-f="core" type="button">Core</button><button class="chip" data-f="drive" type="button">Drive</button><button class="chip" data-f="docs" type="button">Docs</button><button class="chip" data-f="consoleappframework" type="button">ConsoleAppFramework</button><button class="chip" data-f="spectre" type="button">Spectre.Console</button><button class="chip" data-f="google" type="button">Google Drive API</button><button class="chip" data-f="tests" type="button">With tests</button></div>
+    <div class="toolbar">
+      <button class="btn" type="button" id="expand-commits">Mở tất cả commit</button>
+      <button class="btn" type="button" id="collapse-commits">Thu gọn commit</button>
+    </div>
+    <div class="timeline" style="margin-top:14px;">
+<details class="commit" id="c-6f4d3c7" data-tags="cli consoleappframework">
+  <summary>
+    <span class="num">1</span>
+    <span class="subj">chore: scaffold DriveGit CLI with ConsoleAppFramework</span>
+    <span class="hash">6f4d3c7 · 2026-12-05</span>
+    <span class="tagsline"><span class="tag">CLI</span><span class="libtag">ConsoleAppFramework</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> Start with the smallest runnable thing: a CLI skeleton whose only real decision is the framework. No engine, no storage yet.</div>
+    <div class="meta"><code>.gitignore</code>, Phase 1 plan doc, <code>src/DriveGit/DriveGit.csproj</code>, <code>src/DriveGit/Program.cs</code></div>
+    
+  </div>
+</details>
+<details class="commit" id="c-aac041c" data-tags="cli spectre">
+  <summary>
+    <span class="num">2</span>
+    <span class="subj">feat: render root command output with Spectre.Console</span>
+    <span class="hash">aac041c · 2026-12-05</span>
+    <span class="tagsline"><span class="tag">CLI</span><span class="libtag">Spectre.Console</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> Split the two CLI jobs from day one: ConsoleAppFramework <em>parses and dispatches</em>, Spectre.Console <em>renders</em>. The root command proves the rendering path before any real command exists.</div>
+    <div class="meta"><code>dotnet-tools.json</code>, <code>.slopwatch/baseline.json</code>, <code>DriveGit.csproj</code>, <code>Program.cs</code></div>
+    
+  </div>
+</details>
+<details class="commit" id="c-c3a3a34" data-tags="cli">
+  <summary>
+    <span class="num">3</span>
+    <span class="subj">feat: add local init command</span>
+    <span class="hash">c3a3a34 · 2026-12-05</span>
+    <span class="tagsline"><span class="tag">CLI</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> First real command and first contact with storage: create the <code>.drivegit/</code> layout (<code>objects/</code>, <code>commits/</code>, <code>refs/branches/</code>, <code>config.json</code>, <code>HEAD</code>) that every later command assumes.</div>
+    <div class="meta"><code>src/DriveGit/Commands/InitCommands.cs</code>, <code>Program.cs</code></div>
+    
+  </div>
+</details>
+<details class="commit" id="c-c2f356e" data-tags="core tests">
+  <summary>
+    <span class="num">4</span>
+    <span class="subj">feat: add content-addressable object store</span>
+    <span class="hash">c2f356e · 2026-12-05</span>
+    <span class="tagsline"><span class="tag">Core</span><span class="tag">With tests</span><span class="libtag">BCL SHA-256 · xUnit + CsCheck</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> Create the engine project and the test project together with the first piece of pure logic worth testing: SHA-256 content-addressed storage. Identical bytes deduplicate to one object — this is the foundation everything else stands on.</div>
+    <div class="meta"><code>DriveGit.slnx</code>, <code>src/DriveGit.Core/DriveGit.Core.csproj</code>, <code>src/DriveGit.Core/ObjectStore.cs</code>, <code>DriveGit.csproj</code>, <code>tests/DriveGit.Tests/DriveGit.Tests.csproj</code></div>
+    <div class="card-lessons">Bài học: <a href="#lesson-1">#1</a></div>
+  </div>
+</details>
+<details class="commit" id="c-d0f518a" data-tags="core cli tests">
+  <summary>
+    <span class="num">5</span>
+    <span class="subj">feat: add save command</span>
+    <span class="hash">d0f518a · 2026-12-05</span>
+    <span class="tagsline"><span class="tag">Core</span><span class="tag">CLI</span><span class="tag">With tests</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> Turn working-tree files into a snapshot: hash each file into the object store, record the file→hash mapping in a commit manifest. “Save” is DriveGit&#x27;s first word for Git&#x27;s “commit”.</div>
+    <div class="meta"><code>src/DriveGit.Core/CommitManifest.cs</code>, <code>src/DriveGit.Core/SnapshotService.cs</code>, <code>src/DriveGit/Commands/SaveCommands.cs</code>, <code>Program.cs</code></div>
+    <div class="card-lessons">Bài học: <a href="#lesson-3">#3</a></div>
+  </div>
+</details>
+<details class="commit" id="c-425fe66" data-tags="core tests">
+  <summary>
+    <span class="num">6</span>
+    <span class="subj">feat: add history and restore services</span>
+    <span class="hash">425fe66 · 2026-12-06</span>
+    <span class="tagsline"><span class="tag">Core</span><span class="tag">With tests</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> Build the <em>read side</em> of the engine as services first, before any CLI: list past snapshots (history) and write a snapshot&#x27;s files back to disk (restore).</div>
+    <div class="meta"><code>src/DriveGit.Core/HistoryService.cs</code>, <code>src/DriveGit.Core/RestoreService.cs</code>, small tweaks in <code>ObjectStore.cs</code> / <code>SnapshotService.cs</code></div>
+    <div class="card-lessons">Bài học: <a href="#lesson-5">#5</a> <a href="#lesson-7">#7</a></div>
+  </div>
+</details>
+<details class="commit" id="c-89eb929" data-tags="core cli tests">
+  <summary>
+    <span class="num">7</span>
+    <span class="subj">feat: add history, restore, and diff commands</span>
+    <span class="hash">89eb929 · 2026-12-06</span>
+    <span class="tagsline"><span class="tag">Core</span><span class="tag">CLI</span><span class="tag">With tests</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> Expose history/restore in the CLI and add the last read operation: diff between two commits, computed from their manifests (added/removed/changed paths).</div>
+    <div class="meta"><code>src/DriveGit.Core/DiffService.cs</code>, <code>src/DriveGit/Commands/HistoryCommands.cs</code>, <code>RestoreCommands.cs</code>, <code>DiffCommands.cs</code>, <code>Program.cs</code></div>
+    <div class="card-lessons">Bài học: <a href="#lesson-5">#5</a> <a href="#lesson-6">#6</a> <a href="#lesson-7">#7</a></div>
+  </div>
+</details>
+<details class="commit" id="c-200723f" data-tags="docs google">
+  <summary>
+    <span class="num">8</span>
+    <span class="subj">docs: add Phase 2 implementation plan</span>
+    <span class="hash">200723f · 2026-12-06</span>
+    <span class="tagsline"><span class="tag">Docs</span><span class="libtag">Google Drive API</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> <strong>Docs-only commit — no code.</strong> Phase 1 is a complete local engine; this commit plans Phase 2: syncing <code>.drivegit/</code> metadata to Google Drive behind an <code>IRemoteStore</code> interface, proven first against a local folder.</div>
+    <div class="meta"><code>docs/superpowers/plans/2026-12-06-drivegit-phase2.md</code></div>
+    
+  </div>
+</details>
+<details class="commit" id="c-59dc490" data-tags="core tests">
+  <summary>
+    <span class="num">9</span>
+    <span class="subj">feat: add remote store abstraction with local folder implementation</span>
+    <span class="hash">59dc490 · 2026-12-06</span>
+    <span class="tagsline"><span class="tag">Core</span><span class="tag">With tests</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> The Phase 2 seam: all sync logic will talk to <code>IRemoteStore</code> (List/Upload/Download by relative path). A local-folder implementation proves the contract in tests with zero network and zero credentials.</div>
+    <div class="meta"><code>src/DriveGit.Core/Remote/IRemoteStore.cs</code>, <code>src/DriveGit.Core/Remote/LocalFolderRemoteStore.cs</code></div>
+    <div class="card-lessons">Bài học: <a href="#lesson-8">#8</a></div>
+  </div>
+</details>
+<details class="commit" id="c-5abcb85" data-tags="core tests">
+  <summary>
+    <span class="num">10</span>
+    <span class="subj">feat: add sync service over remote store</span>
+    <span class="hash">5abcb85 · 2026-12-06</span>
+    <span class="tagsline"><span class="tag">Core</span><span class="tag">With tests</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> Push/pull the whole <code>.drivegit/</code> tree over <code>IRemoteStore</code>: immutable objects/commits are skipped when already present, mutable <code>index.json</code>/<code>refs/</code> upload only when changed, refs written last. Working tree is never touched by pull.</div>
+    <div class="meta"><code>src/DriveGit.Core/SyncService.cs</code></div>
+    <div class="card-lessons">Bài học: <a href="#lesson-8">#8</a></div>
+  </div>
+</details>
+<details class="commit" id="c-97fdaf7" data-tags="core cli tests">
+  <summary>
+    <span class="num">11</span>
+    <span class="subj">feat: add sync and update commands with local remote</span>
+    <span class="hash">97fdaf7 · 2026-12-06</span>
+    <span class="tagsline"><span class="tag">Core</span><span class="tag">CLI</span><span class="tag">With tests</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> Wire sync into the CLI (<code>sync</code> = push, <code>update</code> = pull) against the local-folder remote, and extract machine-local settings (<code>config.json</code>: remote folder id, local remote path) into <code>RepositoryConfig</code> so they are never synced.</div>
+    <div class="meta"><code>src/DriveGit.Core/RepositoryConfig.cs</code>, <code>src/DriveGit/Commands/SyncCommands.cs</code>, <code>UpdateCommands.cs</code>, <code>InitCommands.cs</code>, <code>Program.cs</code></div>
+    <div class="card-lessons">Bài học: <a href="#lesson-8">#8</a></div>
+  </div>
+</details>
+<details class="commit" id="c-f4ffe79" data-tags="drive google tests">
+  <summary>
+    <span class="num">12</span>
+    <span class="subj">feat: add Google Drive remote store listing</span>
+    <span class="hash">f4ffe79 · 2026-12-06</span>
+    <span class="tagsline"><span class="tag">Drive</span><span class="tag">With tests</span><span class="libtag">Google Drive API</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> Create the separate <code>DriveGit.Drive</code> project (kept out of Core so the reflection-heavy Google client never infects the dependency-free engine) and prove the hard part first: listing a Drive folder and mapping Drive file IDs ↔ relative paths.</div>
+    <div class="meta"><code>DriveGit.slnx</code>, <code>src/DriveGit.Drive/DriveGit.Drive.csproj</code>, <code>src/DriveGit.Drive/DriveLister.cs</code>, <code>src/DriveGit.Drive/DrivePathMapper.cs</code>, test project reference</div>
+    <div class="card-lessons">Bài học: <a href="#lesson-9">#9</a></div>
+  </div>
+</details>
+<details class="commit" id="c-0c95340" data-tags="drive google tests">
+  <summary>
+    <span class="num">13</span>
+    <span class="subj">feat: add Google desktop OAuth service</span>
+    <span class="hash">0c95340 · 2026-12-06</span>
+    <span class="tagsline"><span class="tag">Drive</span><span class="tag">With tests</span><span class="libtag">Google Drive API</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> Authentication as its own small service: desktop OAuth flow, client secrets loaded from outside the repo (<code>%LOCALAPPDATA%\DriveGit\credentials.json</code> or <code>DRIVEGIT_CREDENTIALS</code>), refresh token cached in a per-user data store. Never committed, never synced.</div>
+    <div class="meta"><code>src/DriveGit.Drive/GoogleAuthService.cs</code></div>
+    <div class="card-lessons">Bài học: <a href="#lesson-9">#9</a></div>
+  </div>
+</details>
+<details class="commit" id="c-c6c1211" data-tags="core drive google tests">
+  <summary>
+    <span class="num">14</span>
+    <span class="subj">feat: sync repositories through Google Drive</span>
+    <span class="hash">c6c1211 · 2026-12-06</span>
+    <span class="tagsline"><span class="tag">Core</span><span class="tag">Drive</span><span class="tag">With tests</span><span class="libtag">Google Drive API</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> Complete Phase 2: <code>GoogleDriveRemoteStore</code> implements <code>IRemoteStore</code> over Drive (resumable uploads, content hash in the <code>drivegitHash</code> app property), <code>sync</code>/<code>update</code> choose local-folder vs Drive from <code>RepositoryConfig</code>, and every relative path is funneled through one validator.</div>
+    <div class="meta"><code>src/DriveGit.Drive/GoogleDriveRemoteStore.cs</code>, <code>src/DriveGit.Drive/DriveRemoteFolder.cs</code>, <code>src/DriveGit.Core/Remote/RemotePathValidator.cs</code>, <code>LocalFolderRemoteStore.cs</code>, <code>SyncCommands.cs</code>, <code>UpdateCommands.cs</code>, <code>DriveGit.csproj</code></div>
+    <div class="card-lessons">Bài học: <a href="#lesson-9">#9</a></div>
+  </div>
+</details>
+<details class="commit" id="c-ed4fa2d" data-tags="cli spectre">
+  <summary>
+    <span class="num">15</span>
+    <span class="subj">feat: add setup command with Google configuration links</span>
+    <span class="hash">ed4fa2d · 2026-12-06</span>
+    <span class="tagsline"><span class="tag">CLI</span><span class="libtag">Spectre.Console</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> Setting up Google Cloud is the most confusing part of using DriveGit → ship a guided <code>setup</code> command that prints the exact console URLs (project, Drive API, consent, OAuth client) instead of making users hunt for them.</div>
+    <div class="meta"><code>src/DriveGit/Commands/SetupCommands.cs</code>, <code>Program.cs</code>, minor <code>GoogleAuthService.cs</code>, Phase 2 plan tweak</div>
+    
+  </div>
+</details>
+<details class="commit" id="c-0725be0" data-tags="">
+  <summary>
+    <span class="num">16</span>
+    <span class="subj">fix: update setup step 4 to Clients create-client flow</span>
+    <span class="hash">0725be0 · 2026-12-06</span>
+    <span class="tagsline"></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> Google moved the OAuth client UI around → point step 4 at “Clients → Create client” so the instructions match today&#x27;s console.</div>
+    <div class="meta"><code>SetupCommands.cs</code></div>
+    
+  </div>
+</details>
+<details class="commit" id="c-f13ec3e" data-tags="drive tests">
+  <summary>
+    <span class="num">17</span>
+    <span class="subj">feat: setup installs downloaded credentials file</span>
+    <span class="hash">f13ec3e · 2026-12-06</span>
+    <span class="tagsline"><span class="tag">Drive</span><span class="tag">With tests</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> Users keep forgetting <em>where</em> <code>credentials.json</code> must live → <code>setup -f &lt;path&gt;</code> validates the downloaded JSON (must be Google OAuth client secrets) and copies it to <code>%LOCALAPPDATA%\DriveGit\credentials.json</code>.</div>
+    <div class="meta"><code>src/DriveGit.Drive/GoogleAuthService.cs</code> (<code>InstallCredentialsFile</code>), <code>SetupCommands.cs</code>, <code>GoogleAuthServiceTests.cs</code></div>
+    
+  </div>
+</details>
+<details class="commit" id="c-258e8a0" data-tags="drive tests">
+  <summary>
+    <span class="num">18</span>
+    <span class="subj">feat: setup --open opens Google configuration pages</span>
+    <span class="hash">258e8a0 · 2026-12-06</span>
+    <span class="tagsline"><span class="tag">Drive</span><span class="tag">With tests</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> Reading four URLs and pasting them is tedious → <code>--open</code> runs a wizard that opens each page in the browser and waits for Enter between steps; <code>SetupGuide</code> centralizes the step list so it lives in one place.</div>
+    <div class="meta"><code>src/DriveGit.Drive/SetupGuide.cs</code>, <code>SetupCommands.cs</code>, <code>SetupGuideTests.cs</code></div>
+    
+  </div>
+</details>
+<details class="commit" id="c-afbd2b1" data-tags="tests">
+  <summary>
+    <span class="num">19</span>
+    <span class="subj">feat: setup auto-detects downloaded credentials</span>
+    <span class="hash">afbd2b1 · 2026-12-06</span>
+    <span class="tagsline"><span class="tag">With tests</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> The most-forgotten step is moving the JSON → scan the Downloads folder for the newest <code>client_secret*.json</code> and install it automatically (skipping invalid files).</div>
+    <div class="meta"><code>GoogleAuthService.cs</code> (<code>TryInstallLatestDownloadedCredentials</code>), <code>SetupCommands.cs</code>, <code>GoogleAuthServiceTests.cs</code></div>
+    
+  </div>
+</details>
+<details class="commit" id="c-4a8b741" data-tags="docs">
+  <summary>
+    <span class="num">20</span>
+    <span class="subj">docs: add manual Phase 2 setup test guide</span>
+    <span class="hash">4a8b741 · 2026-12-06</span>
+    <span class="tagsline"><span class="tag">Docs</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> <strong>Docs-only.</strong> A human checklist to walk the whole Google setup + push/pull flow end to end before trusting it.</div>
+    <div class="meta"><code>docs/manual-test-phase2-setup.md</code></div>
+    
+  </div>
+</details>
+<details class="commit" id="c-10c4745" data-tags="">
+  <summary>
+    <span class="num">21</span>
+    <span class="subj">fix: shorten redundant Enable wording in setup step 2</span>
+    <span class="hash">10c4745 · 2026-12-06</span>
+    <span class="tagsline"></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> Copy tweak: the step title already said “Enable”, repeating it in the text was noise.</div>
+    <div class="meta"><code>SetupGuide.cs</code></div>
+    
+  </div>
+</details>
+<details class="commit" id="c-f807606" data-tags="">
+  <summary>
+    <span class="num">22</span>
+    <span class="subj">fix: align setup step 3 with Auth Platform contact flow</span>
+    <span class="hash">f807606 · 2026-12-06</span>
+    <span class="tagsline"></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> Google&#x27;s consent-screen UI renamed fields → update step 3 wording to match the Auth Platform contact-information flow.</div>
+    <div class="meta"><code>SetupGuide.cs</code>, manual test guide</div>
+    
+  </div>
+</details>
+<details class="commit" id="c-d492b95" data-tags="tests">
+  <summary>
+    <span class="num">23</span>
+    <span class="subj">fix: mention test-user fallback in setup step 3</span>
+    <span class="hash">d492b95 · 2026-12-06</span>
+    <span class="tagsline"><span class="tag">With tests</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> If sign-in is blocked for an External app, adding yourself under Test users fixes it → say so in the guide and lock the wording with a test.</div>
+    <div class="meta"><code>SetupGuide.cs</code>, manual test guide, <code>SetupGuideTests.cs</code></div>
+    
+  </div>
+</details>
+<details class="commit" id="c-8b267e7" data-tags="core tests">
+  <summary>
+    <span class="num">24</span>
+    <span class="subj">feat: add staging and status services</span>
+    <span class="hash">8b267e7 · 2026-12-06</span>
+    <span class="tagsline"><span class="tag">Core</span><span class="tag">With tests</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> The engine lacked Git&#x27;s <em>staging area</em> and <code>status</code> → <code>RepositoryIndex</code> (index.json becomes <code>{branch, head, staged}</code>), <code>StagingService</code> (<code>add</code>, with <code>add .</code> replacing the staged set so deletions stage too), <code>StatusService</code> (HEAD ↔ index ↔ working tree), and <code>SnapshotService.CommitStaged</code> so commit captures only what was staged.</div>
+    <div class="meta"><code>src/DriveGit.Core/RepositoryIndex.cs</code>, <code>StagingService.cs</code>, <code>StatusService.cs</code>, <code>SnapshotService.cs</code>, <code>StagingStatusTests.cs</code></div>
+    <div class="card-lessons">Bài học: <a href="#lesson-2">#2</a> <a href="#lesson-3">#3</a> <a href="#lesson-4">#4</a></div>
+  </div>
+</details>
+<details class="commit" id="c-966cd47" data-tags="cli tests">
+  <summary>
+    <span class="num">25</span>
+    <span class="subj">feat: add git-style add/commit/status commands</span>
+    <span class="hash">966cd47 · 2026-12-06</span>
+    <span class="tagsline"><span class="tag">CLI</span><span class="tag">With tests</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> Expose the staging engine in the CLI using Git&#x27;s vocabulary (<code>add</code>, <code>commit</code>, <code>status</code>) instead of DriveGit&#x27;s earlier one-step <code>save</code>.</div>
+    <div class="meta"><code>src/DriveGit/Commands/AddCommands.cs</code>, <code>CommitCommands.cs</code>, <code>StatusCommands.cs</code>, <code>Program.cs</code></div>
+    <div class="card-lessons">Bài học: <a href="#lesson-2">#2</a> <a href="#lesson-3">#3</a> <a href="#lesson-4">#4</a></div>
+  </div>
+</details>
+<details class="commit" id="c-8da9c65" data-tags="cli">
+  <summary>
+    <span class="num">26</span>
+    <span class="subj">fix: drop friendly command aliases for alpha</span>
+    <span class="hash">8da9c65 · 2026-12-06</span>
+    <span class="tagsline"><span class="tag">CLI</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> Decide to keep Git-style names only (<code>log</code>, <code>checkout</code>, <code>push</code>, <code>pull</code>); the friendly <code>save</code>/<code>history</code>/<code>restore</code>/<code>sync</code>/<code>update</code> registrations are dropped. <code>SaveCommands</code> remains in code but is no longer registered.</div>
+    <div class="meta"><code>Program.cs</code>, <code>HistoryCommands.cs</code>, <code>SetupCommands.cs</code>, manual test guide</div>
+    
+  </div>
+</details>
+<details class="commit" id="c-77f05d9" data-tags="core tests">
+  <summary>
+    <span class="num">27</span>
+    <span class="subj">feat: add remote URL configuration model</span>
+    <span class="hash">77f05d9 · 2026-12-06</span>
+    <span class="tagsline"><span class="tag">Core</span><span class="tag">With tests</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> Give the remote a Git-like URL instead of raw fields: <code>local:&lt;path&gt;</code>, <code>drive:&lt;folder-name&gt;</code>, <code>drive:id=&lt;folder-id&gt;</code> (<code>gdrive:</code> alias), stored in <code>config.json</code>; <code>remoteFolderName</code> joins the config.</div>
+    <div class="meta"><code>src/DriveGit.Core/RemoteUrl.cs</code>, <code>RepositoryConfig.cs</code> (<code>WithRemote</code>, <code>RemoteFolderName</code>), <code>RemoteUrlTests.cs</code>, <code>RepositoryConfigTests.cs</code></div>
+    <div class="card-lessons">Bài học: <a href="#lesson-8">#8</a></div>
+  </div>
+</details>
+<details class="commit" id="c-d90bb09" data-tags="cli tests">
+  <summary>
+    <span class="num">28</span>
+    <span class="subj">feat: add git-style remote command</span>
+    <span class="hash">d90bb09 · 2026-12-06</span>
+    <span class="tagsline"><span class="tag">CLI</span><span class="tag">With tests</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> <code>drivegit remote [add|remove|set-url|-v]</code> manages the single <code>origin</code> remote; push/pull read the URL from config and honor a configured Drive folder name.</div>
+    <div class="meta"><code>src/DriveGit/Commands/RemoteCommands.cs</code>, <code>SyncCommands.cs</code>, <code>UpdateCommands.cs</code>, <code>Program.cs</code>, manual test guide</div>
+    <div class="card-lessons">Bài học: <a href="#lesson-8">#8</a></div>
+  </div>
+</details>
+<details class="commit" id="c-82c2375" data-tags="docs">
+  <summary>
+    <span class="num">29</span>
+    <span class="subj">docs: update manual test guide for git-style commands</span>
+    <span class="hash">82c2375 · 2026-12-06</span>
+    <span class="tagsline"><span class="tag">Docs</span></span>
+  </summary>
+  <div class="card-body">
+    <div class="idea"><b>Idea:</b> <strong>Docs-only.</strong> Rewrite the manual checklist around the new <code>add</code>/<code>commit</code>/<code>status</code>/<code>remote</code>/<code>push</code>/<code>pull</code> names.</div>
+    <div class="meta"><code>docs/manual-test-phase2-setup.md</code></div>
+    
+  </div>
+</details>
+    </div>
+  </section>
+
+  <section class="card" id="architecture">
+    <h2>Architecture at HEAD</h2>
+    
+<div class="arch">
+  <div class="arch-stage">
+    <div class="arch-node entry"><b>Terminal</b><br/>drivegit &lt;command&gt;</div>
+  </div>
+  <div class="arch-arrow">▼<span>ConsoleAppFramework parse + dispatch</span></div>
+  <div class="arch-stage">
+    <div class="arch-node cli"><b>src/DriveGit</b> · CLI mỏng · ConsoleAppFramework + Spectre.Console<br/>
+      <code>Program.cs</code> → <code>Commands/*.cs</code> (init · status · add · commit · log · diff · checkout · push · pull · remote · setup)</div>
+  </div>
+  <div class="arch-arrow">▼<span>gọi service</span></div>
+  <div class="arch-stage split">
+    <div class="arch-node core"><b>DriveGit.Core</b> · engine · no NuGet<br/>
+      ObjectStore · RepositoryIndex · StagingService · StatusService<br/>
+      SnapshotService · HistoryService · RestoreService · DiffService<br/>
+      SyncService · RepositoryConfig · RemoteUrl</div>
+    <div class="arch-node drive"><b>DriveGit.Drive</b> · Google bridge<br/>
+      Google.Apis.Drive.v3<br/>
+      DriveLister · DrivePathMapper · GoogleDriveRemoteStore<br/>
+      DriveRemoteFolder · GoogleAuthService · SetupGuide</div>
+  </div>
+  <div class="arch-arrow">▼<span>đọc / ghi</span></div>
+  <div class="arch-stage split">
+    <div class="arch-node store"><b>.drivegit/</b> · nơi lưu<br/>
+      objects · commits · refs<br/>
+      index.json (staging) · HEAD · config.json</div>
+    <div class="arch-node remote"><b>Remote</b> · sau <code>IRemoteStore</code><br/>
+      LocalFolderRemoteStore (local:&lt;path&gt;)<br/>
+      GoogleDriveRemoteStore (drive:&lt;name&gt; · drive:id=&lt;id&gt;)</div>
+  </div>
+  <div class="arch-legend">CLI → Core/Drive → storage; Core không bao giờ tham chiếu Drive. Tests (xUnit + CsCheck) bọc Core và Drive.</div>
+</div>
+
+  </section>
+
+  <section class="card" id="commands">
+    <h2>Command map</h2>
+    <p class="hint">Mỗi lệnh CLI đi qua đúng một nhóm service. Bảng đầy đủ (file, storage) nằm bên dưới.</p>
+    <div class="cmap">
+      <div class="svc-card"><div class="svc-name">—</div><div class="svc-cmds"><span class="pill svc">—</span> được gọi bởi <span class="pill cmd">*(root)*</span></div><div class="svc-store">— (prints help hint via Spectre.Console)</div></div><div class="svc-card"><div class="svc-name">RepositoryConfig</div><div class="svc-cmds"><span class="pill svc">RepositoryConfig</span> được gọi bởi <span class="pill cmd">init</span><span class="pill cmd">remote</span></div><div class="svc-store">Creates .drivegit/{objects,commits,refs/branches}, config.json, HEAD, index.json</div><div class="svc-store">Reads/writes config.json (add, remove, set-url, list)</div></div><div class="svc-card"><div class="svc-name">StatusService</div><div class="svc-cmds"><span class="pill svc">StatusService</span> được gọi bởi <span class="pill cmd">status</span></div><div class="svc-store">Reads HEAD, ref, index.json, commit manifest, objects; hashes working tree in memory (no writes)</div></div><div class="svc-card"><div class="svc-name">StagingService</div><div class="svc-cmds"><span class="pill svc">StagingService</span> được gọi bởi <span class="pill cmd">add</span></div><div class="svc-store">Writes objects + index.json</div></div><div class="svc-card"><div class="svc-name">SnapshotService.CommitStaged</div><div class="svc-cmds"><span class="pill svc">SnapshotService.CommitStaged</span> được gọi bởi <span class="pill cmd">commit</span></div><div class="svc-store">Writes commits/&lt;id&gt;.json, branch ref, index.json</div></div><div class="svc-card"><div class="svc-name">HistoryService</div><div class="svc-cmds"><span class="pill svc">HistoryService</span> được gọi bởi <span class="pill cmd">log</span></div><div class="svc-store">Reads commits/ + refs</div></div><div class="svc-card"><div class="svc-name">DiffService</div><div class="svc-cmds"><span class="pill svc">DiffService</span> được gọi bởi <span class="pill cmd">diff</span></div><div class="svc-store">Reads two commit manifests</div></div><div class="svc-card"><div class="svc-name">RestoreService</div><div class="svc-cmds"><span class="pill svc">RestoreService</span> được gọi bởi <span class="pill cmd">checkout</span></div><div class="svc-store">Reads objects; writes/deletes working-tree files</div></div><div class="svc-card"><div class="svc-name">SyncService</div><div class="svc-cmds"><span class="pill svc">SyncService</span> được gọi bởi <span class="pill cmd">push</span><span class="pill cmd">pull</span></div><div class="svc-store">Uploads .drivegit/ (excluding config.json); refs last</div><div class="svc-store">Downloads missing/changed .drivegit/ metadata only; working tree untouched — run checkout after</div></div><div class="svc-card"><div class="svc-name">GoogleAuthService</div><div class="svc-cmds"><span class="pill svc">GoogleAuthService</span> được gọi bởi <span class="pill cmd">setup</span></div><div class="svc-store">Writes credentials.json under %LOCALAPPDATA%\DriveGit\ (outside the repo)</div></div>
+    </div>
+    <details class="mfile"><summary>Bảng lệnh đầy đủ</summary><div class="mfile-body"><div class="table-wrap "><table><thead><tr><th>Command</th><th>File</th><th>Core service(s)</th><th>Storage touched</th></tr></thead><tbody><tr><td><em>(root)</em></td><td><code>src/DriveGit/Program.cs</code></td><td>—</td><td>— (prints help hint via Spectre.Console)</td></tr>
+<tr><td><code>init</code></td><td><code>src/DriveGit/Commands/InitCommands.cs</code></td><td>RepositoryConfig</td><td>Creates <code>.drivegit/{objects,commits,refs/branches}</code>, <code>config.json</code>, <code>HEAD</code>, <code>index.json</code></td></tr>
+<tr><td><code>status</code></td><td><code>src/DriveGit/Commands/StatusCommands.cs</code></td><td>StatusService (+ RepositoryIndex, HistoryService)</td><td>Reads <code>HEAD</code>, ref, <code>index.json</code>, commit manifest, objects; hashes working tree in memory (no writes)</td></tr>
+<tr><td><code>add</code></td><td><code>src/DriveGit/Commands/AddCommands.cs</code></td><td>StagingService (+ ObjectStore, RepositoryIndex)</td><td>Writes objects + <code>index.json</code></td></tr>
+<tr><td><code>commit</code></td><td><code>src/DriveGit/Commands/CommitCommands.cs</code></td><td>SnapshotService.CommitStaged</td><td>Writes <code>commits/&lt;id&gt;.json</code>, branch ref, <code>index.json</code></td></tr>
+<tr><td><code>log</code></td><td><code>src/DriveGit/Commands/HistoryCommands.cs</code></td><td>HistoryService</td><td>Reads <code>commits/</code> + refs</td></tr>
+<tr><td><code>diff</code></td><td><code>src/DriveGit/Commands/DiffCommands.cs</code></td><td>DiffService</td><td>Reads two commit manifests</td></tr>
+<tr><td><code>checkout</code></td><td><code>src/DriveGit/Commands/RestoreCommands.cs</code></td><td>RestoreService (+ ObjectStore, HistoryService)</td><td>Reads objects; writes/deletes working-tree files</td></tr>
+<tr><td><code>push</code></td><td><code>src/DriveGit/Commands/SyncCommands.cs</code></td><td>SyncService over <code>IRemoteStore</code> (chosen via <code>RemoteUrl</code>: <code>LocalFolderRemoteStore</code> or <code>GoogleDriveRemoteStore</code>)</td><td>Uploads <code>.drivegit/</code> (excluding <code>config.json</code>); refs last</td></tr>
+<tr><td><code>pull</code></td><td><code>src/DriveGit/Commands/UpdateCommands.cs</code></td><td>SyncService over <code>IRemoteStore</code></td><td>Downloads missing/changed <code>.drivegit/</code> metadata only; working tree untouched — run <code>checkout</code> after</td></tr>
+<tr><td><code>remote</code></td><td><code>src/DriveGit/Commands/RemoteCommands.cs</code></td><td>RepositoryConfig + RemoteUrl</td><td>Reads/writes <code>config.json</code> (<code>add</code>, <code>remove</code>, <code>set-url</code>, list)</td></tr>
+<tr><td><code>setup</code></td><td><code>src/DriveGit/Commands/SetupCommands.cs</code></td><td>GoogleAuthService + SetupGuide (Drive)</td><td>Writes <code>credentials.json</code> under <code>%LOCALAPPDATA%\DriveGit\</code> (outside the repo)</td></tr></tbody></table></div></div></details>
+  </section>
+
+  <section class="card" id="architecture-methods">
+    <h2>Files &amp; methods (tra cứu)</h2>
+    <div class="statsline">
+      <span class="stat"><b>117</b>&nbsp;method</span>
+      <span class="stat"><b>26</b>&nbsp;file</span>
+      <span class="stat"><b>3</b>&nbsp;project</span>
+    </div>
+    <p class="hint">Bản đồ project → file → số method, sau đó là chi tiết từng file (gập/mở). Nguồn: <code>docs/architecture.md</code>.</p>
+    <div class="pmap">
+      <div class="pmap-card"><div class="pmap-title">DriveGit (CLI)</div><div class="pmap-file"><span class="pmap-path">Program.cs</span><span class="count">data</span></div><div class="pmap-file"><span class="pmap-path">Commands/*.cs</span><span class="count">22</span></div></div><div class="pmap-card"><div class="pmap-title">DriveGit.Core</div><div class="pmap-file"><span class="pmap-path">ObjectStore.cs</span><span class="count">7</span></div><div class="pmap-file"><span class="pmap-path">SnapshotService.cs</span><span class="count">7</span></div><div class="pmap-file"><span class="pmap-path">CommitManifest.cs</span><span class="count">data</span></div><div class="pmap-file"><span class="pmap-path">HistoryService.cs</span><span class="count">5</span></div><div class="pmap-file"><span class="pmap-path">RestoreService.cs</span><span class="count">4</span></div><div class="pmap-file"><span class="pmap-path">DiffService.cs</span><span class="count">2</span></div><div class="pmap-file"><span class="pmap-path">RepositoryConfig.cs</span><span class="count">3</span></div><div class="pmap-file"><span class="pmap-path">RepositoryIndex.cs</span><span class="count">3</span></div><div class="pmap-file"><span class="pmap-path">StagingService.cs</span><span class="count">5</span></div><div class="pmap-file"><span class="pmap-path">StatusService.cs</span><span class="count">4</span></div><div class="pmap-file"><span class="pmap-path">RemoteUrl.cs</span><span class="count">4</span></div><div class="pmap-file"><span class="pmap-path">SyncService.cs</span><span class="count">6</span></div><div class="pmap-file"><span class="pmap-path">Remote/IRemoteStore.cs</span><span class="count">3</span></div><div class="pmap-file"><span class="pmap-path">Remote/LocalFolderRemoteStore.cs</span><span class="count">6</span></div><div class="pmap-file"><span class="pmap-path">Remote/RemotePathValidator.cs</span><span class="count">1</span></div></div><div class="pmap-card"><div class="pmap-title">DriveGit.Drive</div><div class="pmap-file"><span class="pmap-path">DrivePathMapper.cs</span><span class="count">6</span></div><div class="pmap-file"><span class="pmap-path">DriveLister.cs</span><span class="count">3</span></div><div class="pmap-file"><span class="pmap-path">DriveRemoteFolder.cs</span><span class="count">1</span></div><div class="pmap-file"><span class="pmap-path">GoogleAuthService.cs</span><span class="count">4</span></div><div class="pmap-file"><span class="pmap-path">GoogleDriveRemoteStore.cs</span><span class="count">8</span></div><div class="pmap-file"><span class="pmap-path">SetupGuide.cs</span><span class="count">data</span></div></div>
+    </div>
+    <div class="toolbar">
+      <button class="btn" type="button" id="expand-methods">Mở tất cả file</button>
+      <button class="btn" type="button" id="collapse-methods">Thu gọn file</button>
+    </div>
+    <h2 id="4-giải-thích-từng-method">4. Giải thích từng method</h2>
+
+<details class="mfile" id="file-ObjectStore-cs"><summary>4.1 <code>src/DriveGit.Core/ObjectStore.cs</code> — kho object theo nội dung</summary><div class="mfile-body"><div class="table-wrap "><table><thead><tr><th>Method</th><th>Ý nghĩa</th><th>Vào → Ra / hiệu ứng phụ</th></tr></thead><tbody><tr><td><code>ObjectStore(objectsDirectory)</code></td><td>Constructor: ghi nhớ thư mục objects, chuẩn hóa thành đường dẫn tuyệt đối một lần</td><td>Vào: thư mục → Ra: instance; không tạo thư mục</td></tr>
+<tr><td><code>ComputeHash(content)</code> (static)</td><td>Tính SHA-256 của mảng byte và trả hex thường 64 ký tự — đây là “địa chỉ” của object</td><td>Vào: <code>byte[]</code> → Ra: <code>string</code> hash; ném nếu <code>content</code> null</td></tr>
+<tr><td><code>Store(content)</code></td><td>Lưu nội dung vào kho và trả hash. Lưu trùng nội dung là no-op nhờ tên file theo hash</td><td>Vào: <code>byte[]</code> → Ra: hash; hiệu ứng: tạo thư mục fan-out <code>objects/ab/</code> và ghi file nếu chưa có</td></tr>
+<tr><td><code>Exists(hash)</code></td><td>Kiểm tra object đã tồn tại chưa (để khỏi đọc/ghi thừa)</td><td>Vào: hash → Ra: <code>bool</code></td></tr>
+<tr><td><code>Read(hash)</code></td><td>Đọc toàn bộ nội dung object theo hash</td><td>Vào: hash → Ra: <code>byte[]</code>; ném IO nếu không có file</td></tr>
+<tr><td><code>PathFor(hash)</code></td><td>Map hash → đường dẫn vật lý <code>objects/&lt;2 ký tự đầu&gt;/&lt;62 ký tự sau&gt;</code> để tránh một thư mục chứa quá nhiều file</td><td>Vào: hash → Ra: đường dẫn tuyệt đối (qua <code>NormalizeHash</code> nên tự validate)</td></tr>
+<tr><td><code>NormalizeHash(hash)</code> (internal static)</td><td>Chuẩn hóa + kiểm tra hash: trim, về chữ thường, phải đúng 64 ký tự hex</td><td>Vào: chuỗi thô → Ra: hash sạch; ném <code>ArgumentException</code> nếu sai định dạng. Mọi đường vào kho đều qua đây nên hash hỏng sẽ lỗi sớm</td></tr></tbody></table></div></div></details>
+<details class="mfile" id="file-SnapshotService-cs"><summary>4.2 <code>src/DriveGit.Core/SnapshotService.cs</code> — tạo commit</summary><div class="mfile-body"><div class="table-wrap "><table><thead><tr><th>Method</th><th>Ý nghĩa</th><th>Vào → Ra / hiệu ứng phụ</th></tr></thead><tbody><tr><td><code>SnapshotService(store)</code></td><td>Constructor: nhận <code>ObjectStore</code> qua dependency injection thủ công, null-check ngay</td><td>Vào: store → Ra: instance</td></tr>
+<tr><td><code>Save(repositoryDirectory, message)</code></td><td>Chụp <strong>toàn bộ</strong> working tree: lưu từng file vào object store rồi ghi commit ngay (không qua staging). Vẫn hữu ích cho snapshot nhanh nhưng lệnh <code>save</code> không còn được đăng ký ở CLI — luồng chính là <code>add</code> + <code>commit</code></td><td>Vào: thư mục repo + message → Ra: <code>CommitManifest</code>; hiệu ứng ghi: objects, manifest, ref, index</td></tr>
+<tr><td><code>CommitStaged(repositoryDirectory, message)</code></td><td><strong>Lõi của lệnh <code>commit</code></strong>: đọc <code>index.json</code>, ném lỗi nếu chưa stage gì, sắp xếp các entry staged rồi ghi commit từ đúng tập đó (file không staged không vào commit)</td><td>Vào: repo + message → Ra: <code>CommitManifest</code>; hiệu ứng ghi: manifest, ref, index (index được reset về entries vừa commit)</td></tr>
+<tr><td><code>WriteCommit(driveGitDir, branch, parent, message, entries)</code> (private)</td><td>Phần dùng chung của <code>Save</code>/<code>CommitStaged</code>: sinh timestamp + message mặc định, tính <code>Id</code> = SHA-256 của JSON chuẩn (parent, branch, timestamp, message, entries), ghi <code>commits/&lt;id&gt;.json</code>, ghi ref nhánh, ghi <code>index.json</code> mới</td><td>Vào: dữ liệu commit → Ra: <code>CommitManifest</code>; hiệu ứng ghi 3 file</td></tr>
+<tr><td><code>ReadBranch(driveGitDir)</code> (private static)</td><td>Đọc <code>HEAD</code>; rỗng → ném lỗi “HEAD does not contain a branch name”</td><td>Vào: thư mục <code>.drivegit</code> → Ra: tên nhánh</td></tr>
+<tr><td><code>ReadParent(driveGitDir, branch)</code> (private static)</td><td>Đọc ref nhánh để lấy commit cha; chưa có ref/rỗng → <code>null</code> (commit đầu tiên)</td><td>Vào: thư mục + nhánh → Ra: id hoặc <code>null</code></td></tr>
+<tr><td><code>EnumerateWorkingFiles(root)</code> (internal static)</td><td>Liệt kê mọi file trong working tree (đệ quy), chuyển separator thành <code>/</code>, loại trừ toàn bộ <code>.drivegit/</code>, sắp xếp ordinal theo đường dẫn tương đối để kết quả xác định (cùng nội dung → cùng <code>Id</code>). Được <code>StagingService</code>, <code>StatusService</code>, <code>RestoreService</code> dùng chung</td><td>Vào: thư mục gốc → Ra: danh sách <code>(RelativePath, FullPath)</code></td></tr></tbody></table></div></div></details>
+<details class="mfile" id="file-CommitManifest-cs"><summary>4.3 <code>src/DriveGit.Core/CommitManifest.cs</code></summary><div class="mfile-body"><p>Record thuần dữ liệu, <strong>không có method tự viết</strong> (getter, <code>Equals</code>,</p>
+<p><code>ToString</code> do compiler sinh). Vai trò: “hợp đồng” bất biến giữa</p>
+<p><code>SnapshotService</code> (ghi), <code>HistoryService</code> (đọc), <code>RestoreService</code> /</p>
+<p><code>DiffService</code> (tiêu thụ). Xem bảng kiểu dữ liệu ở mục 3.</p></div></details>
+<details class="mfile" id="file-HistoryService-cs"><summary>4.4 <code>src/DriveGit.Core/HistoryService.cs</code> — đọc lịch sử</summary><div class="mfile-body"><div class="table-wrap "><table><thead><tr><th>Method</th><th>Ý nghĩa</th><th>Vào → Ra / hiệu ứng phụ</th></tr></thead><tbody><tr><td><code>List(repositoryDirectory)</code></td><td>Dựng lịch sử: đọc <code>HEAD</code> lấy tên nhánh, đọc ref nhánh lấy id đầu tiên, rồi lần theo <code>Parent</code> đến gốc. Có <code>HashSet</code> phát hiện vòng lặp (manifest lặp lại = dữ liệu hỏng). Chưa commit lần nào (ref rỗng) → danh sách rỗng</td><td>Vào: thư mục repo → Ra: <code>IReadOnlyList&lt;CommitManifest&gt;</code> mới nhất trước; chỉ đọc file</td></tr>
+<tr><td><code>ResolveId(repositoryDirectory, idPrefix)</code></td><td>Cho phép người dùng gõ tiền tố ngắn (≥4 ký tự hex) thay vì id 64 ký tự: quét <code>commits/*.json</code>, lọc theo tiền tố</td><td>Vào: tiền tố → Ra: id đầy đủ; ném nếu không có ứng viên hoặc khớp nhiều ứng viên (mập mờ)</td></tr>
+<tr><td><code>Load(repositoryDirectory, commitId)</code></td><td>Tiện ích công khai: nạp một manifest theo id đầy đủ từ repo</td><td>Vào: repo + id → Ra: <code>CommitManifest</code></td></tr>
+<tr><td><code>LoadFromDriveGitDir(driveGitDir, commitId)</code> (internal static)</td><td>Phần lõi của <code>Load</code> (cả <code>List</code> dùng chung): chuẩn hóa id bằng <code>ObjectStore.NormalizeHash</code>, đọc <code>commits/&lt;id&gt;.json</code>, deserialize không phân biệt hoa thường; JSON rỗng/hỏng → ném “corrupt manifest”</td><td>Vào: thư mục <code>.drivegit</code> + id → Ra: <code>CommitManifest</code>; chỉ đọc</td></tr>
+<tr><td><code>ReadRef(driveGitDir, branch)</code> (private static)</td><td>Đọc file <code>refs/branches/&lt;branch&gt;</code>; thiếu file hoặc rỗng → <code>null</code> (tức nhánh chưa có commit)</td><td>Vào: thư mục + tên nhánh → Ra: id hoặc <code>null</code></td></tr></tbody></table></div></div></details>
+<details class="mfile" id="file-RestoreService-cs"><summary>4.5 <code>src/DriveGit.Core/RestoreService.cs</code> — khôi phục working tree (<code>checkout</code>)</summary><div class="mfile-body"><div class="table-wrap "><table><thead><tr><th>Method</th><th>Ý nghĩa</th><th>Vào → Ra / hiệu ứng phụ</th></tr></thead><tbody><tr><td><code>RestoreService(store, history)</code></td><td>Constructor: giữ <code>ObjectStore</code> (đọc nội dung) và <code>HistoryService</code> (nạp manifest), null-check</td><td>Vào: hai dependency → Ra: instance</td></tr>
+<tr><td><code>Restore(repositoryDirectory, commitId)</code></td><td>Đưa working tree về đúng snapshot: <strong>validate mọi đường dẫn trước khi đụng file</strong>, xóa file không có trong manifest, ghi đè/tạo mới mọi file theo manifest từ object store, cuối cùng dọn thư mục rỗng. Cố ý <strong>không</strong> đổi <code>HEAD</code>, ref, <code>index.json</code> — checkout chỉ đổi file làm việc</td><td>Vào: repo + id → Ra: manifest đã khôi phục; hiệu ứng <strong>thay đổi/xóa file thật trên đĩa</strong> (hãy cẩn thận khi gọi)</td></tr>
+<tr><td><code>ValidateEntryPath(relativePath)</code> (private static)</td><td>Chống path traversal từ manifest bị sửa tay: cấm đường dẫn tuyệt đối, segment rỗng/<code>.</code>/<code>..</code>, và cấm entry đầu là <code>.drivegit</code></td><td>Vào: một entry → Ra: void; ném <code>InvalidOperationException</code> nếu không an toàn</td></tr>
+<tr><td><code>RemoveEmptyDirectories(root)</code> (private static)</td><td>Sau khi xóa file thừa, xóa các thư mục rỗng còn sót (duyệt từ sâu xuống nông theo độ dài đường dẫn), bỏ qua <code>.drivegit/</code></td><td>Vào: thư mục gốc → Ra: void; hiệu ứng: xóa thư mục rỗng</td></tr></tbody></table></div></div></details>
+<details class="mfile" id="file-DiffService-cs"><summary>4.6 <code>src/DriveGit.Core/DiffService.cs</code> — so sánh hai snapshot</summary><div class="mfile-body"><div class="table-wrap "><table><thead><tr><th>Method</th><th>Ý nghĩa</th><th>Vào → Ra / hiệu ứng phụ</th></tr></thead><tbody><tr><td><code>DiffService(history)</code></td><td>Constructor: giữ <code>HistoryService</code> để nạp manifest, null-check</td><td>Vào: history → Ra: instance</td></tr>
+<tr><td><code>Compare(repositoryDirectory, fromId, toId)</code></td><td>Diff <strong>cấp đường dẫn</strong> (không diff nội dung từng dòng): nạp hai manifest, tính tập hợp <code>Added</code> (chỉ có ở <code>to</code>), <code>Removed</code> (chỉ có ở <code>from</code>), <code>Changed</code> (cùng path khác hash), đếm <code>Unchanged</code>; mọi danh sách sắp xếp ordinal</td><td>Vào: repo + hai id → Ra: <code>SnapshotDiff</code>; chỉ đọc</td></tr></tbody></table></div></div></details>
+<details class="mfile" id="file-RepositoryConfig-cs"><summary>4.7 <code>src/DriveGit.Core/RepositoryConfig.cs</code> — cấu hình riêng của máy</summary><div class="mfile-body"><div class="table-wrap "><table><thead><tr><th>Method</th><th>Ý nghĩa</th><th>Vào → Ra / hiệu ứng phụ</th></tr></thead><tbody><tr><td><code>WithRemote(remote)</code></td><td>Trả bản copy đã đặt remote và <strong>xóa các trường remote còn lại</strong> (local path, folder id, folder name loại trừ lẫn nhau) theo <code>remote.Kind</code>. Lõi của lệnh <code>remote add/set-url</code></td><td>Vào: <code>RemoteUrl</code> → Ra: <code>RepositoryConfig</code> mới; không ghi file</td></tr>
+<tr><td><code>Load(driveGitDir)</code> (static)</td><td>Đọc <code>config.json</code>. Chưa có file hoặc JSON deserialize ra <code>null</code> → trả config mặc định (<code>version=1</code>, <code>defaultBranch=main</code>, các trường remote <code>null</code>) thay vì ném lỗi</td><td>Vào: thư mục <code>.drivegit</code> → Ra: <code>RepositoryConfig</code>; chỉ đọc</td></tr>
+<tr><td><code>Save(driveGitDir)</code></td><td>Ghi config hiện tại xuống <code>config.json</code> (tạo thư mục nếu thiếu). Các trường remote bằng <code>null</code> sẽ bị bỏ qua khi serialize</td><td>Vào: thư mục + instance → Ra: void; ghi file</td></tr></tbody></table></div></div></details>
+<details class="mfile" id="file-RepositoryIndex-cs"><summary>4.8 <code>src/DriveGit.Core/RepositoryIndex.cs</code> — staging area</summary><div class="mfile-body"><div class="table-wrap "><table><thead><tr><th>Method</th><th>Ý nghĩa</th><th>Vào → Ra / hiệu ứng phụ</th></tr></thead><tbody><tr><td><code>Load(driveGitDir)</code> (static)</td><td>Đọc <code>index.json</code> thành <code>RepositoryIndex</code>. Chưa có file → index rỗng (<code>Branch</code>/<code>Head</code> null, <code>Staged</code> rỗng). Đọc cả key mới <code>staged</code> lẫn key cũ <code>entries</code> (tương thích ngược), chỉ nhận value dạng chuỗi</td><td>Vào: thư mục <code>.drivegit</code> → Ra: <code>RepositoryIndex</code>; chỉ đọc</td></tr>
+<tr><td><code>Save(driveGitDir)</code></td><td>Ghi <code>{ branch, head, staged }</code> xuống <code>index.json</code></td><td>Vào: thư mục + instance ��� Ra: void; ghi file</td></tr>
+<tr><td><code>GetString(root, propertyName)</code> (private static)</td><td>Đọc một property chuỗi từ JSON một cách an toàn: thiếu hoặc sai kiểu → <code>null</code></td><td>Vào: <code>JsonElement</code> gốc + tên property → Ra: <code>string?</code></td></tr></tbody></table></div></div></details>
+<details class="mfile" id="file-StagingService-cs"><summary>4.9 <code>src/DriveGit.Core/StagingService.cs</code> — <code>add</code></summary><div class="mfile-body"><div class="table-wrap "><table><thead><tr><th>Method</th><th>Ý nghĩa</th><th>Vào → Ra / hiệu ứng phụ</th></tr></thead><tbody><tr><td><code>StagingService(store)</code></td><td>Constructor: giữ <code>ObjectStore</code> để hash nội dung khi stage, null-check</td><td>Vào: store → Ra: instance</td></tr>
+<tr><td><code>Stage(repositoryDirectory, paths)</code></td><td><strong>Lõi của lệnh <code>add</code></strong>: với từng path đầu vào, hash file vào object store và ghi vào staged set lấy từ index hiện tại. Đặc biệt: nếu path là chính thư mục repo (<code>add .</code>) thì <strong>xóa staged set rồi dựng lại bằng toàn bộ working tree</strong> — nhờ vậy file đã xóa cũng được stage (staged set = ảnh chụp working tree). Cuối cùng sắp xếp theo đường dẫn và ghi <code>index.json</code></td><td>Vào: repo + danh sách path (rỗng → <code>ArgumentException</code>) → Ra: staged set đã sắp xếp; hiệu ứng ghi: objects + <code>index.json</code></td></tr>
+<tr><td><code>IsRepositoryRootInput(root, input)</code> (private static)</td><td>Path đầu vào có phải chính thư mục repo không (so sánh đường dẫn tuyệt đối đã trim separator, case-insensitive trên Windows)</td><td>Vào: root + input → Ra: <code>bool</code></td></tr>
+<tr><td><code>EnumerateInputFiles(root, input)</code> (private static)</td><td>Chuẩn hóa input thành đường dẫn tuyệt đối; chặn path nằm ngoài repo và path nằm trong <code>.drivegit</code>; file → một entry; thư mục → mọi file con (qua <code>EnumerateWorkingFiles</code>); không tồn tại → <code>FileNotFoundException</code></td><td>Vào: root + input → Ra: danh sách <code>(RelativePath, FullPath)</code></td></tr>
+<tr><td><code>ReadBranch(driveGitDir)</code> (private static)</td><td>Đọc <code>HEAD</code>, rỗng → ném lỗi</td><td>Vào: thư mục <code>.drivegit</code> → Ra: tên nhánh</td></tr></tbody></table></div></div></details>
+<details class="mfile" id="file-StatusService-cs"><summary>4.10 <code>src/DriveGit.Core/StatusService.cs</code> — <code>status</code></summary><div class="mfile-body"><div class="table-wrap "><table><thead><tr><th>Method</th><th>Ý nghĩa</th><th>Vào → Ra / hiệu ứng phụ</th></tr></thead><tbody><tr><td><code>GetStatus(repositoryDirectory)</code></td><td><strong>Lõi của lệnh <code>status</code></strong>: đọc nhánh, ref HEAD, index; <code>committed</code> = entries của manifest HEAD; <code>working</code> = hash mọi file trong working tree; staged = so <code>committed → index.Staged</code>, unstaged = so <code>index.Staged → working</code></td><td>Vào: repo → Ra: <code>RepositoryStatus</code>; chỉ đọc file/object, <strong>không ghi gì</strong> (chỉ hash trong bộ nhớ)</td></tr>
+<tr><td><code>Compare(from, to)</code> (private static)</td><td>So hai map path→hash: <code>Added</code> (có ở <code>to</code>), <code>Removed</code> (có ở <code>from</code>), <code>Changed</code> (cùng path khác hash), đều sắp xếp ordinal</td><td>Vào: hai map → Ra: ba danh sách</td></tr>
+<tr><td><code>ReadBranch(driveGitDir)</code> (private static)</td><td>Đọc <code>HEAD</code></td><td>Vào: thư mục → Ra: nhánh</td></tr>
+<tr><td><code>ReadRef(driveGitDir, branch)</code> (private static)</td><td>Đọc ref nhánh; thiếu/rỗng → <code>null</code></td><td>Vào: thư mục + nhánh → Ra: id hoặc <code>null</code></td></tr></tbody></table></div></div></details>
+<details class="mfile" id="file-RemoteUrl-cs"><summary>4.11 <code>src/DriveGit.Core/RemoteUrl.cs</code> — remote dạng URL</summary><div class="mfile-body"><div class="table-wrap "><table><thead><tr><th>Method / thành viên</th><th>Ý nghĩa</th><th>Vào → Ra / hiệu ứng phụ</th></tr></thead><tbody><tr><td><code>RemoteKind</code> (enum)</td><td>Ba loại remote: <code>Local</code> (thư mục), <code>DriveName</code> (tên folder Drive), <code>DriveId</code> (id folder Drive)</td><td>—</td></tr>
+<tr><td><code>CanonicalUrl</code> (property)</td><td>In lại URL chuẩn: <code>local:&lt;path&gt;</code>, <code>drive:&lt;name&gt;</code>, <code>drive:id=&lt;id&gt;</code></td><td>Ra: <code>string</code></td></tr>
+<tr><td><code>Parse(url)</code> (static)</td><td>Parse <code>local:&lt;path&gt;</code> (đưa về full path), <code>drive:&lt;name&gt;</code>, <code>drive:id=&lt;id&gt;</code>; chấp nhận <code>gdrive:</code> như alias của <code>drive:</code>; ném <code>ArgumentException</code> nếu rỗng hoặc scheme lạ</td><td>Vào: chuỗi người dùng gõ → Ra: <code>RemoteUrl</code></td></tr>
+<tr><td><code>FromConfig(config)</code> (static)</td><td>Suy ra <code>RemoteUrl</code> từ config theo thứ tự ưu tiên <code>LocalRemotePath</code> → <code>RemoteFolderId</code> → <code>RemoteFolderName</code>; không có gì → <code>null</code></td><td>Vào: <code>RepositoryConfig</code> → Ra: <code>RemoteUrl?</code></td></tr></tbody></table></div></div></details>
+<details class="mfile" id="file-SyncService-cs"><summary>4.12 <code>src/DriveGit.Core/SyncService.cs</code> — đồng bộ metadata qua <code>IRemoteStore</code></summary><div class="mfile-body"><p>Thuật toán chung: file bất biến (<code>objects/</code>, <code>commits/</code>) không bao giờ ghi đè —</p>
+<p>đã có phía bên kia thì bỏ qua. File biến thiên (<code>index.json</code>, <code>refs/</code>, còn lại)</p>
+<p>chỉ truyền khi nội dung khác. Thứ tự ghi luôn là objects → commits → index →</p>
+<p>refs → còn lại, để phía nhận không bao giờ thấy ref trỏ tới object chưa có.</p>
+<div class="table-wrap "><table><thead><tr><th>Method</th><th>Ý nghĩa</th><th>Vào → Ra / hiệu ứng phụ</th></tr></thead><tbody><tr><td><code>SyncService(remote)</code></td><td>Constructor: giữ backend <code>IRemoteStore</code> đã được chọn ở tầng CLI, null-check</td><td>Vào: remote → Ra: instance</td></tr>
+<tr><td><code>PushAsync(repositoryDirectory, ct)</code></td><td>Đẩy <code>.drivegit/</code> lên remote: liệt kê remote thành dictionary, duyệt file local theo <code>WritePriority</code>; bất biến đã có → skip, biến thiên giống hệt → tải xuống so sánh rồi skip, còn lại thì <code>UploadAsync</code></td><td>Vào: repo → Ra: <code>SyncResult</code> (Uploaded + Skipped); hiệu ứng: ghi lên remote, không đụng working tree</td></tr>
+<tr><td><code>PullAsync(repositoryDirectory, ct)</code></td><td>Kéo <code>.drivegit/</code> về: tạo sẵn <code>objects/commits/refs/branches</code>, liệt kê remote (loại <code>config.json</code>), sắp xếp theo <code>WritePriority</code>; file local đã có: bất biến → skip, biến thiên → tải xuống so byte mới quyết định ghi hay skip; file chưa có → tải và tạo thư mục chứa</td><td>Vào: repo → Ra: <code>SyncResult</code> (Downloaded + Skipped); hiệu ứng: ghi file trong <code>.drivegit/</code>, <strong>không</strong> đụng working tree — phải chạy <code>checkout</code> riêng</td></tr>
+<tr><td><code>EnumerateDriveGitFiles(driveGitDir)</code> (private static)</td><td>Quét đệ quy một chiều push: chuyển đường dẫn sang <code>/</code>, loại <code>config.json</code>, sắp theo <code>WritePriority</code> rồi theo đường dẫn; thư mục không tồn tại → danh sách rỗng</td><td>Vào: thư mục <code>.drivegit</code> → Ra: danh sách <code>(RelativePath, FullPath)</code></td></tr>
+<tr><td><code>IsImmutable(relativePath)</code> (private static)</td><td>Phân loại bất biến: tiền tố <code>objects/</code> hoặc <code>commits/</code></td><td>Vào: đường dẫn → Ra: <code>bool</code></td></tr>
+<tr><td><code>WritePriority(relativePath)</code> (private static)</td><td>Số thứ tự ghi an toàn: objects=0, commits=1, index.json=2, refs=3, khác=4 — đảm bảo ref (con trỏ “mới nhất”) luôn đi sau dữ liệu nó trỏ tới</td><td>Vào: đường dẫn → Ra: <code>int</code> 0–4</td></tr></tbody></table></div></div></details>
+<details class="mfile" id="file-IRemoteStore-cs"><summary>4.13 <code>src/DriveGit.Core/Remote/IRemoteStore.cs</code> — hợp đồng backend</summary><div class="mfile-body"><p>Interface thuần (3 khai báo, không thân method): <code>ListAsync</code> liệt kê mọi file</p>
+<p>phía remote dạng <code>RemoteEntry</code>; <code>UploadAsync</code> ghi đè một file theo đường dẫn</p>
+<p>tương đối <code>/</code>-separated; <code>DownloadAsync</code> đọc một file, không có thì trả <code>null</code></p>
+<p>(thay vì ném — sync dựa vào quy ước này để phân biệt “chưa có” với “lỗi”).</p>
+<p>Đây là điểm duy nhất <code>SyncService</code> biết về backend.</p>
+<div class="table-wrap "><table><thead><tr><th>Method</th><th>Ý nghĩa</th><th>Vào → Ra</th></tr></thead><tbody><tr><td><code>ListAsync(ct)</code></td><td>Liệt kê toàn bộ file remote</td><td>Ra: <code>IReadOnlyList&lt;RemoteEntry&gt;</code></td></tr>
+<tr><td><code>UploadAsync(relativePath, content, ct)</code></td><td>Ghi (ghi đè) một file</td><td>Vào: đường dẫn tương đối + bytes → Ra: <code>Task</code></td></tr>
+<tr><td><code>DownloadAsync(relativePath, ct)</code></td><td>Đọc một file</td><td>Ra: <code>byte[]?</code> (<code>null</code> nếu không tồn tại)</td></tr></tbody></table></div></div></details>
+<details class="mfile" id="file-LocalFolderRemoteStore-cs"><summary>4.14 <code>src/DriveGit.Core/Remote/LocalFolderRemoteStore.cs</code> — backend thư mục local</summary><div class="mfile-body"><div class="table-wrap "><table><thead><tr><th>Method</th><th>Ý nghĩa</th><th>Vào → Ra / hiệu ứng phụ</th></tr></thead><tbody><tr><td><code>LocalFolderRemoteStore(rootDirectory)</code></td><td>Constructor: chuẩn hóa thư mục gốc của “remote giả” thành đường dẫn tuyệt đối</td><td>Vào: thư mục → Ra: instance</td></tr>
+<tr><td><code>ListAsync(ct)</code></td><td>Quét đệ quy thư mục gốc, đọc từng file để tính <code>Size</code> + SHA-256, sắp xếp ordinal. Thư mục chưa tồn tại → danh sách rỗng (coi như remote trống)</td><td>Ra: <code>RemoteEntry[]</code>; chỉ đọc</td></tr>
+<tr><td><code>UploadAsync(relativePath, content, ct)</code></td><td>Validate đường dẫn, tạo thư mục chứa, ghi đè file</td><td>Hiệu ứng: ghi file dưới thư mục gốc</td></tr>
+<tr><td><code>DownloadAsync(relativePath, ct)</code></td><td>Validate, đọc file nếu có, không có trả <code>null</code></td><td>Ra: <code>byte[]?</code></td></tr>
+<tr><td><code>ToLocalPath(relativePath)</code> (private)</td><td>Điểm chặn an toàn duy nhất: qua <code>RemotePathValidator.Validate</code> rồi mới nối vào thư mục gốc và đổi <code>/</code> thành separator của hệ điều hành</td><td>Vào: đường dẫn tương đối → Ra: đường dẫn tuyệt đối trong remote</td></tr>
+<tr><td><code>ToRelativePath(fullPath)</code> (private)</td><td>Ngược lại: đường dẫn tuyệt đối → đường dẫn tương đối <code>/</code>-separated để khớp hợp đồng <code>IRemoteStore</code></td><td>Vào: đường dẫn tuyệt đối → Ra: chuỗi tương đối</td></tr></tbody></table></div></div></details>
+<details class="mfile" id="file-RemotePathValidator-cs"><summary>4.15 <code>src/DriveGit.Core/Remote/RemotePathValidator.cs</code></summary><div class="mfile-body"><div class="table-wrap "><table><thead><tr><th>Method</th><th>Ý nghĩa</th><th>Vào → Ra / hiệu ứng phụ</th></tr></thead><tbody><tr><td><code>Validate(relativePath)</code> (static)</td><td>Rào chắn dùng chung cho mọi backend: cấm null (ném <code>ArgumentNullException</code>), chuỗi rỗng/toàn khoảng trắng, đường dẫn tuyệt đối, và mọi segment rỗng/<code>.</code>/<code>..</code> khi tách theo cả <code>/</code> lẫn <code>\</code>. Chặn path traversal trước khi bất kỳ backend nào đụng tới hệ file/Drive</td><td>Vào: đường dẫn → Ra: void; ném <code>ArgumentException</code> nếu không hợp lệ</td></tr></tbody></table></div></div></details>
+<details class="mfile" id="file-Program-cs"><summary>4.16 <code>src/DriveGit/Program.cs</code> — điểm vào CLI</summary><div class="mfile-body"><p>Không có method tự viết: đây là <strong>top-level statements</strong>. <code>ConsoleApp.Create()</code></p>
+<p>tạo bộ máy lệnh, <code>app.Add(...)</code> đăng ký root (lambda một dòng in lời chào bằng</p>
+<p>Spectre.Console) và 11 lệnh, cuối cùng <code>app.RunAsync(args)</code> chạy:</p>
+<div class="table-wrap "><table><thead><tr><th>Lệnh</th><th>Trỏ tới</th></tr></thead><tbody><tr><td><code>init</code></td><td><code>InitCommands.Init</code></td></tr>
+<tr><td><code>status</code></td><td><code>StatusCommands.Status</code></td></tr>
+<tr><td><code>add</code></td><td><code>AddCommands.Add</code></td></tr>
+<tr><td><code>commit</code></td><td><code>CommitCommands.Commit</code></td></tr>
+<tr><td><code>log</code></td><td><code>HistoryCommands.History</code></td></tr>
+<tr><td><code>diff</code></td><td><code>DiffCommands.Diff</code></td></tr>
+<tr><td><code>checkout</code></td><td><code>RestoreCommands.Restore</code></td></tr>
+<tr><td><code>push</code></td><td><code>SyncCommands.Sync</code></td></tr>
+<tr><td><code>pull</code></td><td><code>UpdateCommands.Update</code></td></tr>
+<tr><td><code>remote</code></td><td><code>RemoteCommands.Remote</code></td></tr>
+<tr><td><code>setup</code></td><td><code>SetupCommands.Setup</code></td></tr></tbody></table></div>
+<p>Sau commit <code>8da9c65</code> không còn alias thân thiện (<code>save</code>, <code>history</code>, <code>restore</code>,</p>
+<p><code>sync</code>, <code>update</code>): tên lệnh giờ trùng từ vựng Git. <code>SaveCommands.Save</code> vẫn</p>
+<p>tồn tại trong code nhưng <strong>không còn được đăng ký</strong>. Muốn biết CLI có lệnh gì,</p>
+<p>chỉ cần đọc file này.</p></div></details>
+<details class="mfile" id="file-cs"><summary>4.17 <code>src/DriveGit/Commands/*.cs</code> — tầng CLI mỏng</summary><div class="mfile-body"><p>Mẫu chung: method tĩnh nhận tham số đã được ConsoleAppFramework parse sẵn</p>
+<p>(<code>CancellationToken</code> do framework truyền; các lệnh đồng bộ không dùng tới),</p>
+<p>trả <code>int</code> (0 = thành công, 1 = lỗi) làm mã thoát tiến trình, và tự in thông báo</p>
+<p>bằng Spectre.Console. Logic thật nằm hết ở Core/Drive.</p>
+<div class="table-wrap "><table><thead><tr><th>Method</th><th>Ý nghĩa</th><th>Vào → Ra / hiệu ứng phụ</th></tr></thead><tbody><tr><td><code>InitCommands.Init(path)</code></td><td>Khởi tạo repo: báo lỗi nếu <code>.drivegit/</code> đã tồn tại; ngược lại tạo <code>objects/</code>, <code>commits/</code>, <code>refs/branches/</code>, ghi <code>config.json</code> mặc định (qua <code>RepositoryConfig.Save</code>), <code>HEAD</code> = <code>main</code>, <code>index.json</code> = <code>{}</code>, và file ref <code>main</code> rỗng</td><td>Vào: thư mục đích (mặc định <code>.</code>) → Ra: <code>0/1</code>; hiệu ứng: tạo cây thư mục <code>.drivegit/</code></td></tr>
+<tr><td><code>StatusCommands.Status(path)</code></td><td>Kiểm tra repo, gọi <code>StatusService.GetStatus</code>; in nhánh + HEAD rút gọn; clean → “working tree clean”; ngược lại in ba nhóm “Changes to be committed” (added/modified/deleted), “Changes not staged for commit” (modified/deleted), “Untracked files”</td><td>Vào: repo → Ra: <code>0/1</code>; chỉ đọc + in</td></tr>
+<tr><td><code>StatusCommands.PrintRows(title, groups)</code> (private static)</td><td>In một tiêu đề nhóm và từng dòng <code>label: path</code> theo màu, bỏ qua nếu mọi nhóm rỗng</td><td>Vào: tiêu đề + các tuple (màu, nhãn, paths) → Ra: void</td></tr>
+<tr><td><code>AddCommands.Add(path, paths)</code></td><td>Không có path nào → hướng dẫn và trả <code>1</code>; kiểm tra repo; tạo <code>ObjectStore</code> trỏ tới <code>.drivegit/objects</code>, gọi <code>StagingService.Stage</code>, in số entry đã staged</td><td>Vào: repo + danh sách path → Ra: <code>0/1</code></td></tr>
+<tr><td><code>CommitCommands.Commit(message, path)</code></td><td>Kiểm tra repo, gọi <code>SnapshotService.CommitStaged</code>, in id rút gọn + nhánh + số file</td><td>Vào: repo + message (<code>-m</code>, rỗng thì tự sinh) → Ra: <code>0/1</code></td></tr>
+<tr><td><code>HistoryCommands.History(path)</code></td><td>Kiểm tra repo, gọi <code>HistoryService.List</code>; chưa có commit nào → thông báo vàng gợi ý <code>add</code>/<code>commit</code> và trả <code>0</code>; ngược lại dựng bảng Spectre (Commit/Date/Message/Parent, id rút gọn 8 ký tự)</td><td>Vào: repo → Ra: <code>0/1</code>; chỉ đọc + in bảng</td></tr>
+<tr><td><code>DiffCommands.Diff(fromId, toId, path)</code></td><td>Resolve cả hai id, gọi <code>DiffService.Compare</code>; không khác gì → thông báo xanh; khác → bảng Added/Removed/Changed (màu xanh/đỏ/vàng) kèm dòng tổng kết kể cả số unchanged</td><td>Vào: hai id + repo → Ra: <code>0/1</code>; chỉ đọc + in</td></tr>
+<tr><td><code>RestoreCommands.Restore(commitId, path)</code></td><td>Kiểm tra repo, <code>ResolveId</code> tiền tố ≥4 ký tự → id đầy đủ, tạo store + <code>RestoreService</code> và khôi phục; in kết quả (lệnh CLI tên là <code>checkout</code>)</td><td>Vào: id/prefix + repo → Ra: <code>0/1</code>; hiệu ứng: thay đổi working tree (xem cảnh báo ở <code>Restore</code>)</td></tr>
+<tr><td><code>SaveCommands.Save(path, message)</code></td><td>Code cũ của lệnh <code>save</code> (snapshot toàn working tree); vẫn biên dịch nhưng <strong>không được đăng ký</strong> ở <code>Program.cs</code> kể từ <code>8da9c65</code></td><td>Vào: repo + message → Ra: <code>0/1</code>; hiệu ứng: ghi snapshot</td></tr>
+<tr><td><code>SyncCommands.Sync(path)</code></td><td><strong>Lõi của <code>push</code></strong>: đọc config; có <code>LocalRemotePath</code> → <code>LocalFolderRemoteStore</code>; ngược lại tạo <code>DriveService</code>, lấy <code>RemoteFolderId</code> từ config hoặc tạo thư mục Drive theo <code>RemoteFolderName</code> (nếu có) hay tên thư mục repo, lưu id vào config, bọc <code>GoogleDriveRemoteStore</code>; cuối cùng <code>SyncService.PushAsync</code></td><td>Vào: repo → Ra: <code>0/1</code>; hiệu ứng: upload lên remote, có thể tạo thư mục Drive + ghi config</td></tr>
+<tr><td><code>UpdateCommands.Update(path)</code></td><td>Đối xứng với push (lệnh CLI tên là <code>pull</code>): chọn backend giống hệt, gọi <code>SyncService.PullAsync</code>. Chỉ kéo metadata về <code>.drivegit/</code>, không tự khôi phục file làm việc</td><td>Vào: repo → Ra: <code>0/1</code>; hiệu ứng: tải xuống <code>.drivegit/</code></td></tr>
+<tr><td><code>RemoteCommands.Remote(path, verbose, subcommand, args)</code></td><td>Quản lý remote duy nhất <code>origin</code>: không subcommand → liệt kê (<code>-v</code> in URL cho cả push/pull); <code>add &lt;name&gt; &lt;url&gt;</code>; <code>remove &lt;name&gt;</code>; <code>set-url &lt;name&gt; &lt;url&gt;</code>; subcommand lạ → lỗi. Mọi thao tác đọc/ghi <code>config.json</code> qua <code>RepositoryConfig</code></td><td>Vào: repo + subcommand + args → Ra: <code>0/1</code>; hiệu ứng: ghi config khi add/remove/set-url</td></tr>
+<tr><td><code>RemoteCommands.ListRemote(config, verbose)</code> (private static)</td><td>Chưa có remote → gợi ý <code>remote add</code> và trả <code>1</code>; có → in <code>origin</code> (hoặc URL canonical hai dòng push/pull khi <code>-v</code>)</td><td>Vào: config + cờ verbose → Ra: <code>0/1</code></td></tr>
+<tr><td><code>RemoteCommands.AddRemote(config, driveGitDir, args)</code> (private static)</td><td>Đòi đúng 2 args, tên phải là <code>origin</code>, remote chưa tồn tại, URL parse được → <code>WithRemote(...).Save</code></td><td>Vào: config + thư mục + args → Ra: <code>0/1</code>; ghi config</td></tr>
+<tr><td><code>RemoteCommands.RemoveRemote(config, driveGitDir, args)</code> (private static)</td><td>Đòi đúng 1 arg tên <code>origin</code>, remote phải đang tồn tại → xóa cả ba trường remote rồi lưu</td><td>Vào: config + thư mục + args → Ra: <code>0/1</code>; ghi config</td></tr>
+<tr><td><code>RemoteCommands.SetRemoteUrl(config, driveGitDir, args)</code> (private static)</td><td>Đòi đúng 2 args, tên <code>origin</code>, remote phải đã tồn tại, URL parse được → <code>WithRemote(...).Save</code></td><td>Vào: config + thư mục + args → Ra: <code>0/1</code>; ghi config</td></tr>
+<tr><td><code>RemoteCommands.IsOrigin(name)</code> (private static)</td><td>Chỉ chấp nhận tên <code>origin</code> (hiện tại một remote duy nhất); tên khác → in lỗi và <code>false</code></td><td>Vào: tên → Ra: <code>bool</code></td></tr>
+<tr><td><code>RemoteCommands.TryParseRemoteUrl(value, out remote)</code> (private static)</td><td>Bọc <code>RemoteUrl.Parse</code> bắt <code>ArgumentException</code> để in lỗi thay vì ném</td><td>Vào: chuỗi URL → Ra: <code>bool</code> + <code>RemoteUrl?</code></td></tr>
+<tr><td><code>SetupCommands.Setup(credentialsFile, open)</code></td><td>Hướng dẫn cài credentials theo thứ tự ưu tiên: (1) có <code>-f</code> thì validate + cài file đó qua <code>GoogleAuthService.InstallCredentialsFile</code>; (2) file đích đã có → báo đã sẵn sàng; (3) tự tìm <code>client_secret*.json</code> mới nhất trong Downloads để cài; (4) chưa có → tạo thư mục credentials, in 4 bước của <code>SetupGuide</code> (hoặc chạy wizard mở trình duyệt nếu <code>--open</code>), trả <code>1</code> vì chưa xong</td><td>Vào: đường dẫn file tải về + cờ mở trình duyệt → Ra: <code>0</code> nếu credentials sẵn sàng, <code>1</code> nếu chưa</td></tr>
+<tr><td><code>SetupCommands.RunOpenWizard()</code> (private static)</td><td>Chế độ <code>--open</code>: với từng bước trong <code>SetupGuide.Steps</code>, in tiêu đề + link, cố mở trình duyệt, chờ người dùng nhấn Enter mới sang bước tiếp; đóng stdin (EOF) thì dừng wizard</td><td>Hiệu ứng: mở trình duyệt thật, đọc bàn phím</td></tr>
+<tr><td><code>SetupCommands.TryOpenUrl(url)</code> (private static)</td><td>Mở URL mặc định theo hệ điều hành: Windows dùng <code>ProcessStartInfo</code> + <code>UseShellExecute</code>, macOS dùng lệnh <code>open</code>, Linux dùng <code>xdg-open</code>. Biến môi trường <code>DRIVEGIT_NO_BROWSER=1</code> → dry-run chỉ in ra và coi như thành công (cho test/CI). Mở thất bại → <code>false</code> để caller in link cho người dùng tự copy</td><td>Vào: URL → Ra: <code>bool</code></td></tr>
+<tr><td><code>SetupCommands.PrintStep(number, text, url)</code> (private static)</td><td>In một dòng bước hướng dẫn kèm link bấm được <code>[link=…]</code> của Spectre.Console</td><td>Vào: số thứ tự, tiêu đề, URL → Ra: void</td></tr></tbody></table></div>
+<p>Lưu ý: phần “chọn backend” bị lặp nguyên văn ở <code>SyncCommands</code> và</p>
+<p><code>UpdateCommands</code> — đó là đánh đổi có chủ đích của tầng CLI mỏng (mỗi lệnh tự</p>
+<p>chứa, nhìn vào một file là hiểu toàn bộ lệnh), không phải lỗi. Khi cần đổi</p>
+<p>chính sách chọn remote thì sửa cả hai nơi.</p></div></details>
+<details class="mfile" id="file-DrivePathMapper-cs"><summary>4.18 <code>src/DriveGit.Drive/DrivePathMapper.cs</code> — map thuần Drive ↔ remote entry</summary><div class="mfile-body"><p>Class tĩnh toàn hàm thuần (không gọi mạng, không IO) nên test được bằng</p>
+<p>property test. Hai hằng số đi kèm: <code>FolderMimeType</code></p>
+<p>(<code>application/vnd.google-apps.folder</code>) và <code>HashAppProperty</code> (<code>drivegitHash</code> —</p>
+<p>key trong appProperties của file Drive để lưu SHA-256 bên cạnh file).</p>
+<div class="table-wrap "><table><thead><tr><th>Method</th><th>Ý nghĩa</th><th>Vào → Ra</th></tr></thead><tbody><tr><td><code>IsFolder(mimeType)</code></td><td>Một file Drive có phải thư mục không — so khớp mime type thư mục của Google</td><td>Vào: mime type (có thể <code>null</code>) → Ra: <code>bool</code></td></tr>
+<tr><td><code>BuildListQuery(folderId)</code></td><td>Dựng câu truy vấn Drive API “file nằm trong thư mục này và chưa bị xóa”: <code>&#x27;&lt;id&gt;&#x27; in parents and trashed = false</code>, id đã escape</td><td>Vào: folder id → Ra: chuỗi query</td></tr>
+<tr><td><code>EscapeQueryValue(value)</code></td><td>Escape giá trị đưa vào query của Drive: <code>\</code> → <code>\\</code> rồi <code>&#x27;</code> → <code>\&#x27;</code> (thứ tự quan trọng để không escape chồng)</td><td>Vào: chuỗi thô → Ra: chuỗi đã escape</td></tr>
+<tr><td><code>ToEntry(relativePath, file)</code></td><td>Đổi một file Drive thành <code>RemoteEntry</code>: size lấy từ <code>file.Size</code> (thiếu → 0), hash lấy từ app property <code>drivegitHash</code> nếu có, không thì suy từ đường dẫn bằng <code>DeriveHash</code></td><td>Vào: đường dẫn + metadata Drive → Ra: <code>RemoteEntry</code></td></tr>
+<tr><td><code>DeriveHash(relativePath)</code></td><td>Khôi phục hash mà không cần app property: path object <code>objects/ab/&lt;62 hex&gt;</code> → ghép 64 hex; tên commit <code>commits/&lt;64 hex&gt;.json</code> (dài 69 ký tự) → cắt đuôi <code>.json</code>. Mọi đường dẫn khác → <code>null</code>. Hữu ích khi file được upload bằng công cụ khác hoặc app property thất lạc</td><td>Vào: đường dẫn tương đối → Ra: hash thường hoặc <code>null</code></td></tr>
+<tr><td><code>IsHex(value)</code> (private static)</td><td>Mọi ký tự đều là hex ASCII — điều kiện để <code>DeriveHash</code> tin rằng đoạn đó thật sự là hash</td><td>Vào: chuỗi → Ra: <code>bool</code></td></tr></tbody></table></div></div></details>
+<details class="mfile" id="file-DriveLister-cs"><summary>4.19 <code>src/DriveGit.Drive/DriveLister.cs</code> — liệt kê cây thư mục Drive</summary><div class="mfile-body"><div class="table-wrap "><table><thead><tr><th>Method</th><th>Ý nghĩa</th><th>Vào → Ra / hiệu ứng phụ</th></tr></thead><tbody><tr><td><code>ListFolderAsync(service, folderId, ct)</code></td><td>Liệt kê <strong>một</strong> thư mục con: vòng lặp phân trang (<code>PageSize=1000</code>, theo <code>nextPageToken</code> đến hết), chỉ lấy các trường <code>id, name, mimeType, size, appProperties</code> để tiết kiệm băng thông</td><td>Vào: dịch vụ + folder id → Ra: danh sách <code>DriveFile</code> thô của đúng một thư mục</td></tr>
+<tr><td><code>ListRecursiveAsync(service, rootFolderId, ct)</code></td><td>Tiện ích rút gọn: liệt kê đệ quy toàn cây và chỉ giữ phần <code>Entries</code> (bỏ map id)</td><td>Ra: <code>IReadOnlyList&lt;RemoteEntry&gt;</code> đã sắp xếp</td></tr>
+<tr><td><code>ListRecursiveWithIdsAsync(service, rootFolderId, ct)</code></td><td>Lõi liệt kê đệ quy theo chiều rộng (BFS bằng queue): folder thì enqueue để duyệt tiếp (chống lặp bằng <code>visitedFolderIds</code>), file thì thành <code>RemoteEntry</code> + ghi map path→id. Gốc cây được map bằng key rỗng <code>&quot;&quot;</code>. Sắp xếp entries ordinal trước khi trả</td><td>Ra: <code>DriveListing</code> (entries + <code>FileIdsByPath</code> + <code>FolderIdsByPath</code>) — phần “bộ nhớ” giúp các lần upload/download sau khỏi liệt kê lại</td></tr></tbody></table></div></div></details>
+<details class="mfile" id="file-DriveRemoteFolder-cs"><summary>4.20 <code>src/DriveGit.Drive/DriveRemoteFolder.cs</code></summary><div class="mfile-body"><div class="table-wrap "><table><thead><tr><th>Method</th><th>Ý nghĩa</th><th>Vào → Ra / hiệu ứng phụ</th></tr></thead><tbody><tr><td><code>EnsureRepositoryFolderAsync(service, folderName, ct)</code></td><td>Tìm-hoặc-tạo thư mục gốc của repo trên Drive: query thư mục có tên trùng (chưa xóa) trên toàn bộ Drive của người dùng, có rồi trả id đầu tiên; chưa có thì tạo thư mục mới ở cấp gốc rồi trả id. Được <code>push</code>/<code>pull</code> gọi khi config chưa có <code>RemoteFolderId</code>, sau đó id được lưu vào <code>config.json</code> nên chỉ tốn query này một lần</td><td>Vào: tên thư mục → Ra: Drive folder id; hiệu ứng: có thể tạo thư mục thật trên Drive</td></tr></tbody></table></div></div></details>
+<details class="mfile" id="file-GoogleAuthService-cs"><summary>4.21 <code>src/DriveGit.Drive/GoogleAuthService.cs</code> — xác thực OAuth desktop</summary><div class="mfile-body"><p>Class giữ hai đường dẫn cấu hình: <code>CredentialsPath</code> (file JSON secrets tải từ</p>
+<p>Google Cloud) và <code>TokenStoreFolder</code> (nơi cache refresh token). Mặc định cả hai</p>
+<p>nằm trong <code>%LOCALAPPDATA%\DriveGit\</code>; <code>CredentialsPath</code> còn được ghi đè bởi biến</p>
+<p>môi trường <code>DRIVEGIT_CREDENTIALS</code>. Hai property tĩnh <code>DefaultCredentialsPath</code> /</p>
+<p><code>DefaultTokenStoreFolder</code> chỉ là getter tính đường dẫn mặc định.</p>
+<div class="table-wrap "><table><thead><tr><th>Method</th><th>Ý nghĩa</th><th>Vào → Ra / hiệu ứng phụ</th></tr></thead><tbody><tr><td><code>GoogleAuthService(credentialsPath, tokenStoreFolder)</code></td><td>Constructor: phân giải đường dẫn theo bậc ưu tiên — tham số truyền vào &gt; biến môi trường <code>DRIVEGIT_CREDENTIALS</code> &gt; mặc định trong LocalApplicationData; token store tương tự (chỉ tham số &gt; mặc định)</td><td>Vào: hai đường dẫn tùy chọn → Ra: instance</td></tr>
+<tr><td><code>InstallCredentialsFile(sourcePath)</code></td><td>Validate rồi cài một file secrets tải về vào <code>CredentialsPath</code>: file không tồn tại → <code>FileNotFoundException</code>; nguồn trùng đích → no-op; parse JSON, bắt buộc là object có key <code>installed</code> hoặc <code>web</code> (định dạng client secrets của Google, sai thì <code>InvalidOperationException</code> kèm chú thích); cuối cùng tạo thư mục đích và copy ghi đè</td><td>Vào: file nguồn → Ra: void; hiệu ứng: ghi <code>credentials.json</code> ở thư mục người dùng (ngoài repo)</td></tr>
+<tr><td><code>TryInstallLatestDownloadedCredentials(downloadsFolder)</code></td><td>Tự động hóa bước hay quên nhất: tìm trong Downloads (hoặc thư mục truyền vào) các file <code>client_secret*.json</code>, thử cài theo thứ tự mới sửa nhất trước, file nào hỏng/lỗi quyền thì bỏ qua thử file kế tiếp</td><td>Vào: thư mục tùy chọn → Ra: đường dẫn file đã cài, hoặc <code>null</code> nếu không có file hợp lệ nào</td></tr>
+<tr><td><code>CreateServiceAsync(ct)</code></td><td>Tạo <code>DriveService</code> đã xác thực: thiếu credentials → ném lỗi hướng dẫn chạy <code>drivegit setup</code>; tạo thư mục token store, đọc secrets, gọi <code>GoogleWebAuthorizationBroker.AuthorizeAsync</code> với <strong>scope <code>DriveFile</code> tối thiểu</strong> (chỉ file app tạo ra) và <code>FileDataStore</code> để cache token (lần đầu mở trình duyệt đăng nhập, các lần sau dùng refresh token). Đây là method duy nhất có thể mở trình duyệt</td><td>Vào: <code>CancellationToken</code> → Ra: <code>DriveService</code> sẵn sàng gọi API</td></tr></tbody></table></div></div></details>
+<details class="mfile" id="file-GoogleDriveRemoteStore-cs"><summary>4.22 <code>src/DriveGit.Drive/GoogleDriveRemoteStore.cs</code> — hiện thực <code>IRemoteStore</code> trên Drive</summary><div class="mfile-body"><p>Remote ở đây là <strong>một</strong> cây thư mục Drive (gốc do <code>rootFolderId</code> chỉ định)</p>
+<p>mirror đúng cấu trúc <code>.drivegit/</code>: thư mục con ↔ thư mục Drive, file ↔ file</p>
+<p>Drive <code>application/octet-stream</code> kèm app property <code>drivegitHash</code>. Class giữ hai</p>
+<p>bộ cache trong bộ nhớ — <code>folderIdsByPath</code> (khởi tạo với <code>&quot;&quot;</code> → gốc) và</p>
+<p><code>fileIdsByPath</code> (lười nạp ở lần liệt kê đầu) — để upload/download không phải</p>
+<p>liệt kê lại toàn cây mỗi lần.</p>
+<div class="table-wrap "><table><thead><tr><th>Method</th><th>Ý nghĩa</th><th>Vào → Ra / hiệu ứng phụ</th></tr></thead><tbody><tr><td><code>GoogleDriveRemoteStore(service, rootFolderId)</code></td><td>Constructor: null-check, ghi thư mục gốc và seed cache folder với key rỗng</td><td>Vào: DriveService + folder id → Ra: instance</td></tr>
+<tr><td><code>ListAsync(ct)</code></td><td>Liệt kê đệ quy toàn cây gốc bằng <code>DriveLister.ListRecursiveWithIdsAsync</code>, nạp/kết hợp cache, trả entries (hash ưu tiên từ app property, thiếu thì suy từ path)</td><td>Ra: <code>RemoteEntry[]</code> đã sắp xếp; hiệu ứng: làm đầy cache id</td></tr>
+<tr><td><code>UploadAsync(relativePath, content, ct)</code></td><td>Validate path, đảm bảo chuỗi thư mục cha tồn tại trên Drive, tìm file cùng tên đã có trong thư mục cha: có → <code>Files.Update</code>, chưa → <code>Files.Create</code> (kèm parent). Metadata gắn <code>drivegitHash</code> = SHA-256 nội dung. Upload qua media upload resumable của client, kiểm tra <code>Completed</code> mới coi là xong (ném lỗi kèm ngoại lệ upload nếu không), cuối cùng cập nhật cache file id</td><td>Hiệu ứng: tạo/cập nhật file trên Drive; ném <code>InvalidOperationException</code> khi upload không hoàn tất</td></tr>
+<tr><td><code>DownloadAsync(relativePath, ct)</code></td><td>Validate, lấy cache file id (chưa có thì liệt kê toàn cây một lần), không có id → <code>null</code>; có thì <code>Files.Get(...).DownloadAsync</code> vào <code>MemoryStream</code> rồi trả byte[]</td><td>Ra: <code>byte[]?</code></td></tr>
+<tr><td><code>EnsureFileIdsAsync(ct)</code> (private)</td><td>Lười nạp cache: đã có map file id thì dùng ngay, chưa thì liệt kê toàn cây và <code>CacheListing</code></td><td>Ra: dictionary path→file id (đối tượng cache nội bộ)</td></tr>
+<tr><td><code>CacheListing(listing)</code> (private)</td><td>Sao chép map file id từ một lần liệt kê và gộp map folder id vào cache hiện tại (không xóa cache folder cũ)</td><td>Vào: <code>DriveListing</code> → Ra: void</td></tr>
+<tr><td><code>EnsureFolderChainAsync(parentPath, ct)</code> (private)</td><td>Đi từng segment của đường dẫn cha: có trong cache → dùng; chưa → liệt kê thư mục hiện tại tìm folder cùng tên; vẫn chưa → tạo folder mới dưới thư mục hiện tại. Trả id của thư mục cha sâu nhất</td><td>Vào: đường dẫn cha (có thể rỗng → trả gốc) → Ra: folder id</td></tr>
+<tr><td><code>FindExistingFileAsync(parentId, fileName, ct)</code> (private)</td><td>Tìm file (không phải thư mục) cùng tên trong đúng một thư mục cha — dùng để quyết định Update hay Create khi upload</td><td>Vào: parent id + tên file → Ra: file id hoặc <code>null</code></td></tr></tbody></table></div></div></details>
+<details class="mfile" id="file-SetupGuide-cs"><summary>4.23 <code>src/DriveGit.Drive/SetupGuide.cs</code></summary><div class="mfile-body"><p>Không có method tự viết. Class tĩnh giữ property <code>Steps</code> — danh sách 4 bước</p>
+<p>cố định của Google Cloud (tạo project → bật Drive API → cấu hình Auth</p>
+<p>Platform/consent + test user → tạo OAuth client loại Desktop app và tải</p>
+<p>JSON), mỗi bước là <code>SetupStep(Number, Title, Url)</code>. <code>SetupCommands</code> chỉ việc</p>
+<p>in/mở lần lượt các URL này, nên muốn đổi nội dung hướng dẫn thì sửa đúng một</p>
+<p>chỗ tại đây (bản mới nhất còn nhắc thêm fallback thêm mình vào Test users nếu</p>
+<p>đăng nhập bị chặn).</p></div></details>
+<h2 id="learn-git">6. Học Git qua DriveGit: khái niệm gốc → DriveGit → cách dùng</h2>
+
+<div class="gitflow-wrap">
+  <div class="gitflow">
+    <div class="gf-node"><div class="gf-title">Working tree</div><div class="gf-sub">file bạn đang sửa</div></div>
+    <div class="gf-arrow"><b>add ▶</b><small>StagingService</small></div>
+    <div class="gf-node"><div class="gf-title">Index (staging)</div><div class="gf-sub">.drivegit/index.json</div></div>
+    <div class="gf-arrow"><b>commit ▶</b><small>SnapshotService</small></div>
+    <div class="gf-node"><div class="gf-title">Commit</div><div class="gf-sub">commits/&lt;id&gt;.json</div></div>
+    <div class="gf-arrow"><b>update ▶</b><small>ref nhánh</small></div>
+    <div class="gf-node"><div class="gf-title">Ref · HEAD</div><div class="gf-sub">refs/branches/main</div></div>
+    <div class="gf-arrow"><b>push ▶</b><small>SyncService</small></div>
+    <div class="gf-node"><div class="gf-title">Remote</div><div class="gf-sub">local folder / Google Drive</div></div>
+  </div>
+  <div class="gitflow-return">◀ checkout / restore &nbsp;·&nbsp; RestoreService ghi đè working tree từ commit (xóa file thừa)</div>
+  <div class="gitflow-return">◀ pull &nbsp;·&nbsp; UpdateCommands chỉ tải .drivegit/ metadata, không đụng working tree</div>
+</div>
+
+<p class="hint">Sơ đồ trên là mô hình Git, dưới là bảng đối chiếu từng khái niệm với DriveGit (kèm chỗ khác biệt).</p>
+<p>Git thật và DriveGit dùng chung một “xương sống” ý tưởng: dữ liệu được định</p>
+<p>danh bằng hash của nội dung, một commit trỏ tới trạng thái của cây thư mục và</p>
+<p>commit cha, nhánh chỉ là một con trỏ (ref) có thể di chuyển, có staging area</p>
+<p>giữa working tree và commit, và remote là nơi chứa các object + ref. DriveGit</p>
+<p>giữ đúng các ý tưởng đó nhưng đơn giản hóa có chủ đích để đọc hết được trong</p>
+<p>một buổi — bảng dưới đây chỉ rõ chỗ nào giống, chỗ nào <strong>khác</strong> để tránh học</p>
+<p>sai khi đối chiếu với Git thật.</p>
+<details class="mfile" id="mfile-24"><summary>6.1 Đối chiếu từng khái niệm</summary><div class="mfile-body"><div class="table-wrap "><table><thead><tr><th>Khái niệm</th><th>Git thật</th><th>DriveGit</th><th>Bài học / điểm khác</th></tr></thead><tbody><tr><td>Working tree</td><td>Thư mục làm việc chứa file người dùng sửa</td><td>Thư mục repo (mọi thứ trừ <code>.drivegit/</code>)</td><td>Giống nhau. <code>SnapshotService.EnumerateWorkingFiles</code> chính là bước “nhìn working tree” của Git</td></tr>
+<tr><td>Object database</td><td><code>.git/objects</code>: blob (nội dung file), tree (cấu trúc thư mục), commit, tag; nén zlib; định danh bằng SHA-1 của header + nội dung</td><td><code>.drivegit/objects/&lt;2 ký tự&gt;/&lt;62 ký tự&gt;</code>: chỉ chứa blob nội dung thô, không nén, không header Git; định danh bằng SHA-256 của nội dung (<code>ObjectStore.ComputeHash</code>/<code>Store</code>)</td><td>Học được ý tưởng cốt lõi “nội dung là địa chỉ”. Khác: không có tree/tag object, không nén</td></tr>
+<tr><td>Commit</td><td>Một object chứa: hash của tree, danh sách parent, author/committer, timestamp, message — tạo thành đồ thị DAG</td><td><code>commits/&lt;id&gt;.json</code>: chứa <code>parent</code>, <code>branch</code>, <code>timestamp</code>, <code>message</code>, <code>entries</code> (map đường dẫn → hash blob); <code>Id</code> = SHA-256 của chính JSON đó trừ trường <code>Id</code> (<code>SnapshotService.WriteCommit</code>)</td><td>Học được “commit = snapshot + con trỏ tới cha”. Khác: chỉ một parent (chưa merge), không có author</td></tr>
+<tr><td>Blob vs tree</td><td>Blob chứa nội dung một file; tree chứa danh sách (tên, loại, hash) của một thư mục</td><td>Một <code>entries</code> phẳng: đường dẫn đầy đủ → hash blob. Không có đối tượng tree riêng</td><td>Đơn giản hóa đánh đổi: diff/restore dễ hơn nhiều, đổi lại không có snapshot thư mục độc lập được</td></tr>
+<tr><td>Ref &amp; branch</td><td><code>refs/heads/*</code> là file chứa commit hash; branch là ref di chuyển được; <code>HEAD</code> là symbolic-ref trỏ tới nhánh hiện tại (hoặc detached khi trỏ thẳng commit)</td><td><code>refs/branches/main</code> chứa id mới nhất; <code>HEAD</code> chứa tên nhánh (<code>main</code>); mỗi lần commit lại cập nhật ref (<code>SnapshotService.WriteCommit</code>, <code>HistoryService.ReadRef</code>)</td><td>Học được câu thần chú “branch chỉ là một file chứa hash”. Khác thực tế: mới có <code>main</code>; cơ chế đọc tên nhánh từ <code>HEAD</code> đã sẵn sàng cho nhiều nhánh</td></tr>
+<tr><td>Index / staging area</td><td><code>.git/index</code> nhị phân giữ danh sách file <strong>đã stage</strong> (kèm stat, các stage cho conflict); <code>git add</code> chọn lọc từng file vào đây rồi <code>git commit</code> mới ghi commit</td><td><code>index.json</code> = <code>{ branch, head, staged }</code> với <code>staged</code> là map đường dẫn → hash (<code>RepositoryIndex</code>). <code>add .</code> thay toàn bộ staged set bằng working tree hiện tại (kể cả file đã xoá); <code>commit</code> chỉ chụp các entry staged</td><td><strong>Giống mô hình Git</strong> (add → commit tách rời), khác định dạng: JSON thay vì binary, không lưu stat, không có các stage conflict (chưa merge)</td></tr>
+<tr><td><code>status</code></td><td>So HEAD ↔ index ↔ working tree, hiển thị staged/unstaged/untracked</td><td><code>StatusService.GetStatus</code> làm đúng ba phép so đó, in ba nhóm như Git</td><td>Rất gần Git về ý tưởng; khác là chưa có ignore rules nên file rác hiện thành “untracked”</td></tr>
+<tr><td>Lịch sử / log</td><td><code>git log</code> duyệt DAG từ <code>HEAD</code>, hiển thị message, author, diffstat</td><td><code>log</code> đi từ ref nhánh lần theo <code>Parent</code> — tuyến tính, mới nhất trước (<code>HistoryService.List</code>); nhận id rút gọn ≥4 ký tự như short hash của Git (<code>ResolveId</code>)</td><td>Học được cách lịch sử là một chuỗi con trỏ <code>parent</code>. Khác: chưa có đồ thị rẽ nhánh/merge base</td></tr>
+<tr><td>Checkout / restore</td><td><code>git checkout</code>/<code>git restore</code> ghi file từ một commit ra working tree; có thể làm mất thay đổi chưa commit</td><td><code>checkout &lt;id-hoặc-prefix&gt;</code>: xóa file không có trong snapshot, ghi lại file từ object store, dọn thư mục rỗng; không đổi <code>HEAD</code>/ref/index (<code>RestoreService.Restore</code>)</td><td>Tương đương tinh thần <code>git checkout &lt;commit&gt; -- .</code> cộng dọn file thừa. <strong>Nguy hiểm như thật</strong>: file chưa commit sẽ bị xóa</td></tr>
+<tr><td>Diff</td><td>So hai cây/commit, hiển thị diff nội dung theo từng dòng</td><td><code>diff &lt;from&gt; &lt;to&gt;</code> chỉ so cấp đường dẫn: Added / Removed / Changed (khác hash) / Unchanged (<code>DiffService.Compare</code>)</td><td>Học được ý tưởng so manifest. Khác: không diff nội dung từng dòng</td></tr>
+<tr><td>Remote, push, pull</td><td>Remote là một repo Git khác; fetch/pull/push truyền object + ref qua giao thức Git; <code>clone</code> tạo bản sao repo mới</td><td>Remote là <strong>một thư mục mirror của <code>.drivegit/</code></strong> (thư mục local hoặc một folder trên Google Drive) đứng sau <code>IRemoteStore</code>; khai báo bằng <code>remote add origin local:&lt;path&gt;</code> / <code>drive:&lt;name&gt;</code> / <code>drive:id=&lt;id&gt;</code> (<code>RemoteUrl</code>); <code>push</code> = push (refs ghi cuối cùng), <code>pull</code> = pull <strong>chỉ metadata</strong> rồi phải <code>checkout</code> riêng; chưa có <code>clone</code> — máy mới làm bằng <code>init</code> → <code>remote add</code> → <code>pull</code> → <code>checkout</code></td><td>Học được vì sao phải ghi refs sau cùng (bên nhận không thấy ref trỏ tới object chưa có). Khác: không có giao thức Git, không truyền qua mạng theo kiểu packfile</td></tr>
+<tr><td><code>.gitignore</code></td><td>Mẫu loại trừ file khỏi index/status để không commit file rác/nhạy cảm</td><td><strong>Chưa có cơ chế ignore</strong>: <code>add</code>/<code>save</code> quét mọi file ngoài <code>.drivegit/</code> — kể cả <code>credentials.json</code> lỡ để trong repo. Vì vậy credentials bắt buộc nằm ngoài repo (<code>%LOCALAPPDATA%\DriveGit\</code>)</td><td>Hạn chế hiện tại phải biết: tuyệt đối không để secret trong working tree</td></tr>
+<tr><td>Merge, tag, rebase, stash…</td><td>Các thao tác thao túng đồ thị commit</td><td>Chưa có</td><td>Nằm ngoài phạm vi hiện tại; nền <code>parent</code> + ref + index đã có để mở rộng sau này</td></tr></tbody></table></div></div></details>
+<details class="mfile" id="mfile-25"><summary>6.2 Cách dùng hằng ngày (và nó tương ứng lệnh Git nào)</summary><div class="mfile-body"><pre># --- máy hiện tại ---
+drivegit init                      # ≈ git init: tạo .drivegit/
+drivegit remote add origin drive:my-project   # ≈ git remote add origin &lt;url&gt;
+# ... sửa code ...
+drivegit status                    # ≈ git status
+drivegit add .                     # ≈ git add -A (add &lt;file|dir&gt; được chọn lọc)
+drivegit commit -m &quot;add login&quot;      # ≈ git commit -m &quot;...&quot; (chỉ commit phần đã staged)
+drivegit log                       # ≈ git log --oneline
+drivegit diff &lt;id-cu&gt; &lt;id-moi&gt;      # ≈ git diff &lt;id-cu&gt; &lt;id-moi&gt; (chỉ cấp file)
+drivegit checkout &lt;id-prefix&gt;      # ≈ quay working tree về snapshot đó (xóa file thừa!)
+drivegit push                      # ≈ git push: upload .drivegit/ lên remote, refs sau cùng
+
+# --- máy mới ---
+drivegit init                      # (chưa có clone)
+drivegit remote add origin drive:my-project
+drivegit pull                      # ≈ git pull phần metadata: tải .drivegit/ về
+drivegit checkout &lt;id-prefix&gt;      # ghi file thật ra working tree từ objects</pre>
+<p>Ba khác biệt khi học cách dùng phải thuộc lòng:</p>
+<p>1. <strong>Không có ignore và không có nhánh phụ</strong> — DriveGit không có <code>.gitignore</code></p>
+<p>và chỉ làm việc trên <code>main</code>; mọi file trong working tree đều bị <code>add .</code></p>
+<p>cuốn vào.</p>
+<p>2. <strong><code>checkout</code> xóa thật</strong> — file chưa commit không có đường lui khi checkout.</p>
+<p>Tương tự Git nhưng không có <code>stash</code>/<code>reflog</code> để cứu.</p>
+<p>3. <strong><code>pull</code> không đụng file làm việc</strong> — nó chỉ tải metadata về <code>.drivegit/</code>;</p>
+<p>muốn thấy file thật phải <code>checkout</code> thêm. Đây chính là lý do pull an toàn</p>
+<p>hơn <code>git pull</code> (không tự merge vào working tree).</p></div></details>
+<details class="mfile" id="mfile-26"><summary>6.3 Lộ trình đọc code để học Git</summary><div class="mfile-body"><p>Đi đúng thứ tự này sẽ thấy từng khái niệm Git xuất hiện:</p>
+<p>1. <code>ObjectStore.ComputeHash</code> → <code>Store</code> — object database và hàm băm nội dung.</p>
+<p>2. <code>RepositoryIndex</code> → <code>StagingService.Stage</code> — staging area và <code>git add</code>.</p>
+<p>3. <code>SnapshotService.CommitStaged</code> → <code>WriteCommit</code> (đọc kèm <code>ReadParent</code>) — commit chỉ chụp index, rồi cập nhật ref + index.</p>
+<p>4. <code>StatusService.GetStatus</code> → <code>Compare</code> — so ba trạng thái HEAD/index/working tree.</p>
+<p>5. <code>HistoryService.List</code> → <code>ResolveId</code> → <code>LoadFromDriveGitDir</code> — lịch sử là chuỗi <code>parent</code>, id rút gọn.</p>
+<p>6. <code>DiffService.Compare</code> — diff thật ra chỉ là so hai manifest.</p>
+<p>7. <code>RestoreService.Restore</code> (+ <code>ValidateEntryPath</code>) — checkout và rào chắn an toàn đường dẫn.</p>
+<p>8. <code>RemoteUrl.Parse</code>/<code>FromConfig</code> → <code>RemoteCommands.Remote</code> → <code>SyncService.PushAsync</code>/<code>PullAsync</code> + <code>WritePriority</code> — remote là URL trong config, sync ghi objects trước refs sau.</p>
+<p>9. <code>IRemoteStore</code> → <code>LocalFolderRemoteStore</code> → <code>GoogleDriveRemoteStore</code> — remote là một interface, không phải một giao thức.</p>
+<p>Thực hành tự kiểm chứng nhanh: sửa một file rồi chạy <code>drivegit status</code>; <code>add</code></p>
+<p>riêng một file, <code>status</code> lại để thấy nó chuyển nhóm; <code>commit</code> rồi mở</p>
+<p><code>.drivegit/commits/&lt;id&gt;.json</code> và <code>refs/branches/main</code> ra xem bằng mắt; <code>add</code> và</p>
+<p><code>commit</code> lại cùng nội dung để tự thấy deduplication (đếm file trong</p>
+<p><code>objects/</code>); thử <code>checkout</code> về prefix id 4 ký tự.</p></div></details>
+  </section>
+
+  <section class="card" id="libraries">
+    <h2>Libraries</h2>
+    <div class="table-wrap "><table><thead><tr><th>Package</th><th>Version</th><th>Project</th><th>First commit</th><th>Responsibility</th></tr></thead><tbody><tr><td>ConsoleAppFramework</td><td>5.8.1</td><td><code>src/DriveGit</code></td><td><code>6f4d3c7</code></td><td>CLI parsing and dispatch; source-generated (NativeAOT-safe), owns <code>--help</code>/<code>--version</code></td></tr>
+<tr><td>Spectre.Console</td><td>0.57.2</td><td><code>src/DriveGit</code></td><td><code>aac041c</code></td><td>All rich console rendering: markup, tables, errors, hyperlinks</td></tr>
+<tr><td><em>(none — BCL only)</em></td><td>—</td><td><code>src/DriveGit.Core</code></td><td><code>c2f356e</code></td><td>The engine: SHA-256 hashing, file IO, JSON. Deliberately dependency-free</td></tr>
+<tr><td>Google.Apis.Drive.v3</td><td>1.78.0.4327</td><td><code>src/DriveGit.Drive</code></td><td><code>f4ffe79</code></td><td>Google Drive API v3 client: file list/create/update/download, resumable uploads; brings <code>Google.Apis.Auth</code> (desktop OAuth) transitively</td></tr>
+<tr><td>xunit</td><td>2.9.3</td><td><code>tests/DriveGit.Tests</code></td><td><code>c2f356e</code></td><td>Test framework</td></tr>
+<tr><td>CsCheck</td><td>5.0.2</td><td><code>tests/DriveGit.Tests</code></td><td><code>c2f356e</code></td><td>Property-based tests (<code>Gen&lt;T&gt;.Sample(...)</code> inside normal test methods)</td></tr>
+<tr><td>Microsoft.NET.Test.Sdk</td><td>17.14.1</td><td><code>tests/DriveGit.Tests</code></td><td><code>c2f356e</code></td><td>Test host (<code>dotnet test</code>)</td></tr>
+<tr><td>xunit.runner.visualstudio</td><td>3.1.4</td><td><code>tests/DriveGit.Tests</code></td><td><code>c2f356e</code></td><td>VSTest adapter for xUnit</td></tr>
+<tr><td>coverlet.collector</td><td>6.0.4</td><td><code>tests/DriveGit.Tests</code></td><td><code>c2f356e</code></td><td>Code-coverage collection</td></tr></tbody></table></div>
+  </section>
+</main>
+<script>
+document.querySelectorAll('#chips .chip').forEach(function (b) {
+  b.addEventListener('click', function () {
+    document.querySelectorAll('#chips .chip').forEach(function (x) { x.classList.remove('active'); });
+    b.classList.add('active');
+    var f = b.getAttribute('data-f');
+    document.querySelectorAll('.commit').forEach(function (c) {
+      var show = (f === 'all') || (c.getAttribute('data-tags') || '').split(' ').indexOf(f) >= 0;
+      c.classList.toggle('hidden', !show);
+    });
+  });
+});
+function setAll(selector, open) {
+  document.querySelectorAll(selector).forEach(function (d) { d.open = open; });
+}
+document.getElementById('expand-commits').addEventListener('click', function () { setAll('details.commit', true); });
+document.getElementById('collapse-commits').addEventListener('click', function () { setAll('details.commit', false); });
+document.getElementById('expand-methods').addEventListener('click', function () { setAll('details.mfile', true); });
+document.getElementById('collapse-methods').addEventListener('click', function () { setAll('details.mfile', false); });
+</script>
+</body>
+</html>

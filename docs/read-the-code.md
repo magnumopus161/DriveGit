@@ -6,10 +6,21 @@ architecture at HEAD. Read Section 1 top to bottom and you will have watched
 every file in `src/` being born, in the order it was born.
 
 > Scope: committed history on `main` as of 2026-12-06, last DriveGit commit
-> `c6c1211`. Meta-commits about this guide itself (design spec `303c48b`, the
-> implementation plan, this guide's own commit) are excluded from the timeline.
-> Uncommitted work in progress, if any exists when you read this in a dirty
-> working tree, is excluded by definition — check `git status`.
+> `82c2375`. Meta-commits about this guide itself (design spec `303c48b`, the
+> implementation plan `05af5c7`, the first guide `f76765e`, and this update's
+> own commit) are excluded from the timeline. Uncommitted work in progress, if
+> any exists when you read this in a dirty working tree, is excluded by
+> definition — check `git status`.
+
+**Learning goal.** Beyond shipping DriveGit, this project is also for learning
+how Git is built internally — objects, hashes, refs, `HEAD`, index/staging,
+history, remotes — by reimplementing a deliberately simplified version you can
+read end to end, and for learning how to use Git through the matching commands
+(`add`, `commit`, `status`, `log`, `diff`, `checkout`, `push`, `pull`,
+`remote`). [`docs/architecture.md`](architecture.md) maps every Git concept to
+its DriveGit counterpart (including where DriveGit intentionally differs) and
+walks the daily command workflow; read the code in the order given there to
+follow the lesson.
 
 ## 1. Commit timeline
 
@@ -21,7 +32,7 @@ Oldest first (reading order). One row per commit on `main`.
 | 2 | `aac041c` | 2026-12-05 | feat: render root command output with Spectre.Console | Split the two CLI jobs from day one: ConsoleAppFramework *parses and dispatches*, Spectre.Console *renders*. The root command proves the rendering path before any real command exists. | `dotnet-tools.json`, `.slopwatch/baseline.json`, `DriveGit.csproj`, `Program.cs` | **Spectre.Console 0.57.2** — `AnsiConsole` markup/tables/progress for all rich output | — |
 | 3 | `c3a3a34` | 2026-12-05 | feat: add local init command | First real command and first contact with storage: create the `.drivegit/` layout (`objects/`, `commits/`, `refs/branches/`, `config.json`, `HEAD`) that every later command assumes. | `src/DriveGit/Commands/InitCommands.cs`, `Program.cs` | — (BCL file IO only) | — |
 | 4 | `c2f356e` | 2026-12-05 | feat: add content-addressable object store | Create the engine project and the test project together with the first piece of pure logic worth testing: SHA-256 content-addressed storage. Identical bytes deduplicate to one object — this is the foundation everything else stands on. | `DriveGit.slnx`, `src/DriveGit.Core/DriveGit.Core.csproj`, `src/DriveGit.Core/ObjectStore.cs`, `DriveGit.csproj`, `tests/DriveGit.Tests/DriveGit.Tests.csproj` | — in Core (**BCL SHA-256 only**, deliberately dependency-free); test stack arrives: **xUnit 2.9.3 + CsCheck 5.0.2** | `ObjectStoreTests.cs` |
-| 5 | `d0f518a` | 2026-12-05 | feat: add save command | Turn working-tree files into a snapshot: hash each file into the object store, record the file→hash mapping in a commit manifest. "Save" is DriveGit's word for Git's "commit". | `src/DriveGit.Core/CommitManifest.cs`, `src/DriveGit.Core/SnapshotService.cs`, `src/DriveGit/Commands/SaveCommands.cs`, `Program.cs` | — | `SnapshotServiceTests.cs` |
+| 5 | `d0f518a` | 2026-12-05 | feat: add save command | Turn working-tree files into a snapshot: hash each file into the object store, record the file→hash mapping in a commit manifest. “Save” is DriveGit's first word for Git's “commit”. | `src/DriveGit.Core/CommitManifest.cs`, `src/DriveGit.Core/SnapshotService.cs`, `src/DriveGit/Commands/SaveCommands.cs`, `Program.cs` | — | `SnapshotServiceTests.cs` |
 | 6 | `425fe66` | 2026-12-06 | feat: add history and restore services | Build the *read side* of the engine as services first, before any CLI: list past snapshots (history) and write a snapshot's files back to disk (restore). | `src/DriveGit.Core/HistoryService.cs`, `src/DriveGit.Core/RestoreService.cs`, small tweaks in `ObjectStore.cs` / `SnapshotService.cs` | — | `HistoryRestoreTests.cs` |
 | 7 | `89eb929` | 2026-12-06 | feat: add history, restore, and diff commands | Expose history/restore in the CLI and add the last read operation: diff between two commits, computed from their manifests (added/removed/changed paths). | `src/DriveGit.Core/DiffService.cs`, `src/DriveGit/Commands/HistoryCommands.cs`, `RestoreCommands.cs`, `DiffCommands.cs`, `Program.cs` | — | `DiffServiceTests.cs`, `HistoryRestoreTests.cs` |
 | 8 | `200723f` | 2026-12-06 | docs: add Phase 2 implementation plan | **Docs-only commit — no code.** Phase 1 is a complete local engine; this commit plans Phase 2: syncing `.drivegit/` metadata to Google Drive behind an `IRemoteStore` interface, proven first against a local folder. | `docs/superpowers/plans/2026-12-06-drivegit-phase2.md` | — (Google Drive API is planned here, verified against official docs, not yet code) | — |
@@ -31,6 +42,21 @@ Oldest first (reading order). One row per commit on `main`.
 | 12 | `f4ffe79` | 2026-12-06 | feat: add Google Drive remote store listing | Create the separate `DriveGit.Drive` project (kept out of Core so the reflection-heavy Google client never infects the dependency-free engine) and prove the hard part first: listing a Drive folder and mapping Drive file IDs ↔ relative paths. | `DriveGit.slnx`, `src/DriveGit.Drive/DriveGit.Drive.csproj`, `src/DriveGit.Drive/DriveLister.cs`, `src/DriveGit.Drive/DrivePathMapper.cs`, test project reference | **Google.Apis.Drive.v3 1.78.0.4327** (direct package; pulls in `Google.Apis.Auth` transitively) | `GoogleDriveMappingTests.cs` |
 | 13 | `0c95340` | 2026-12-06 | feat: add Google desktop OAuth service | Authentication as its own small service: desktop OAuth flow, client secrets loaded from outside the repo (`%LOCALAPPDATA%\DriveGit\credentials.json` or `DRIVEGIT_CREDENTIALS`), refresh token cached in a per-user data store. Never committed, never synced. | `src/DriveGit.Drive/GoogleAuthService.cs` | Google desktop OAuth via `Google.Apis.Auth.OAuth2` / `FileDataStore` (from the Drive.v3 package dependency) | `GoogleAuthServiceTests.cs` |
 | 14 | `c6c1211` | 2026-12-06 | feat: sync repositories through Google Drive | Complete Phase 2: `GoogleDriveRemoteStore` implements `IRemoteStore` over Drive (resumable uploads, content hash in the `drivegitHash` app property), `sync`/`update` choose local-folder vs Drive from `RepositoryConfig`, and every relative path is funneled through one validator. | `src/DriveGit.Drive/GoogleDriveRemoteStore.cs`, `src/DriveGit.Drive/DriveRemoteFolder.cs`, `src/DriveGit.Core/Remote/RemotePathValidator.cs`, `LocalFolderRemoteStore.cs`, `SyncCommands.cs`, `UpdateCommands.cs`, `DriveGit.csproj` | — (uses Google.Apis.Drive.v3 from commit 12; resumable media upload is built into that client) | — (covered by commits 12–13 mapping/auth tests plus earlier `SyncServiceTests`) |
+| 15 | `ed4fa2d` | 2026-12-06 | feat: add setup command with Google configuration links | Setting up Google Cloud is the most confusing part of using DriveGit → ship a guided `setup` command that prints the exact console URLs (project, Drive API, consent, OAuth client) instead of making users hunt for them. | `src/DriveGit/Commands/SetupCommands.cs`, `Program.cs`, minor `GoogleAuthService.cs`, Phase 2 plan tweak | Spectre.Console hyperlinks `[link=…]` | — |
+| 16 | `0725be0` | 2026-12-06 | fix: update setup step 4 to Clients create-client flow | Google moved the OAuth client UI around → point step 4 at “Clients → Create client” so the instructions match today's console. | `SetupCommands.cs` | — | — |
+| 17 | `f13ec3e` | 2026-12-06 | feat: setup installs downloaded credentials file | Users keep forgetting *where* `credentials.json` must live → `setup -f <path>` validates the downloaded JSON (must be Google OAuth client secrets) and copies it to `%LOCALAPPDATA%\DriveGit\credentials.json`. | `src/DriveGit.Drive/GoogleAuthService.cs` (`InstallCredentialsFile`), `SetupCommands.cs`, `GoogleAuthServiceTests.cs` | JSON validation via `System.Text.Json` (BCL) | `GoogleAuthServiceTests.cs` |
+| 18 | `258e8a0` | 2026-12-06 | feat: setup --open opens Google configuration pages | Reading four URLs and pasting them is tedious → `--open` runs a wizard that opens each page in the browser and waits for Enter between steps; `SetupGuide` centralizes the step list so it lives in one place. | `src/DriveGit.Drive/SetupGuide.cs`, `SetupCommands.cs`, `SetupGuideTests.cs` | `Process.Start` + shell open (BCL) per OS; `DRIVEGIT_NO_BROWSER=1` dry-run for tests | `SetupGuideTests.cs` |
+| 19 | `afbd2b1` | 2026-12-06 | feat: setup auto-detects downloaded credentials | The most-forgotten step is moving the JSON → scan the Downloads folder for the newest `client_secret*.json` and install it automatically (skipping invalid files). | `GoogleAuthService.cs` (`TryInstallLatestDownloadedCredentials`), `SetupCommands.cs`, `GoogleAuthServiceTests.cs` | — | `GoogleAuthServiceTests.cs` |
+| 20 | `4a8b741` | 2026-12-06 | docs: add manual Phase 2 setup test guide | **Docs-only.** A human checklist to walk the whole Google setup + push/pull flow end to end before trusting it. | `docs/manual-test-phase2-setup.md` | — | — |
+| 21 | `10c4745` | 2026-12-06 | fix: shorten redundant Enable wording in setup step 2 | Copy tweak: the step title already said “Enable”, repeating it in the text was noise. | `SetupGuide.cs` | — | — |
+| 22 | `f807606` | 2026-12-06 | fix: align setup step 3 with Auth Platform contact flow | Google's consent-screen UI renamed fields → update step 3 wording to match the Auth Platform contact-information flow. | `SetupGuide.cs`, manual test guide | — | — |
+| 23 | `d492b95` | 2026-12-06 | fix: mention test-user fallback in setup step 3 | If sign-in is blocked for an External app, adding yourself under Test users fixes it → say so in the guide and lock the wording with a test. | `SetupGuide.cs`, manual test guide, `SetupGuideTests.cs` | — | `SetupGuideTests.cs` |
+| 24 | `8b267e7` | 2026-12-06 | feat: add staging and status services | The engine lacked Git's *staging area* and `status` → `RepositoryIndex` (index.json becomes `{branch, head, staged}`), `StagingService` (`add`, with `add .` replacing the staged set so deletions stage too), `StatusService` (HEAD ↔ index ↔ working tree), and `SnapshotService.CommitStaged` so commit captures only what was staged. | `src/DriveGit.Core/RepositoryIndex.cs`, `StagingService.cs`, `StatusService.cs`, `SnapshotService.cs`, `StagingStatusTests.cs` | — (BCL JSON) | `StagingStatusTests.cs` |
+| 25 | `966cd47` | 2026-12-06 | feat: add git-style add/commit/status commands | Expose the staging engine in the CLI using Git's vocabulary (`add`, `commit`, `status`) instead of DriveGit's earlier one-step `save`. | `src/DriveGit/Commands/AddCommands.cs`, `CommitCommands.cs`, `StatusCommands.cs`, `Program.cs` | — | (covered by `StagingStatusTests` from commit 24) |
+| 26 | `8da9c65` | 2026-12-06 | fix: drop friendly command aliases for alpha | Decide to keep Git-style names only (`log`, `checkout`, `push`, `pull`); the friendly `save`/`history`/`restore`/`sync`/`update` registrations are dropped. `SaveCommands` remains in code but is no longer registered. | `Program.cs`, `HistoryCommands.cs`, `SetupCommands.cs`, manual test guide | — | — |
+| 27 | `77f05d9` | 2026-12-06 | feat: add remote URL configuration model | Give the remote a Git-like URL instead of raw fields: `local:<path>`, `drive:<folder-name>`, `drive:id=<folder-id>` (`gdrive:` alias), stored in `config.json`; `remoteFolderName` joins the config. | `src/DriveGit.Core/RemoteUrl.cs`, `RepositoryConfig.cs` (`WithRemote`, `RemoteFolderName`), `RemoteUrlTests.cs`, `RepositoryConfigTests.cs` | — | `RemoteUrlTests.cs` |
+| 28 | `d90bb09` | 2026-12-06 | feat: add git-style remote command | `drivegit remote [add\|remove\|set-url\|-v]` manages the single `origin` remote; push/pull read the URL from config and honor a configured Drive folder name. | `src/DriveGit/Commands/RemoteCommands.cs`, `SyncCommands.cs`, `UpdateCommands.cs`, `Program.cs`, manual test guide | — | (covered by `RemoteUrlTests` from commit 27) |
+| 29 | `82c2375` | 2026-12-06 | docs: update manual test guide for git-style commands | **Docs-only.** Rewrite the manual checklist around the new `add`/`commit`/`status`/`remote`/`push`/`pull` names. | `docs/manual-test-phase2-setup.md` | — | — |
 
 The same chain as a diagram:
 
@@ -49,24 +75,42 @@ flowchart TD
   c11 --> c12["12 · f4ffe79 DriveGit.Drive listing<br/>Google.Apis.Drive.v3"]
   c12 --> c13["13 · 0c95340 Google OAuth"]
   c13 --> c14["14 · c6c1211 sync through Google Drive"]
+  c14 --> c15["15 · ed4fa2d setup command"]
+  c15 --> c16["16 · 0725be0 setup step 4 fix"]
+  c16 --> c17["17 · f13ec3e setup installs credentials"]
+  c17 --> c18["18 · 258e8a0 setup --open wizard"]
+  c18 --> c19["19 · afbd2b1 setup auto-detects Downloads"]
+  c19 --> c20["20 · 4a8b741 manual test guide (docs)"]
+  c20 --> c21["21 · 10c4745 step 2 wording"]
+  c21 --> c22["22 · f807606 step 3 contact flow"]
+  c22 --> c23["23 · d492b95 test-user fallback"]
+  c23 --> c24["24 · 8b267e7 staging + status services"]
+  c24 --> c25["25 · 966cd47 add/commit/status commands"]
+  c25 --> c26["26 · 8da9c65 drop friendly aliases"]
+  c26 --> c27["27 · 77f05d9 RemoteUrl model"]
+  c27 --> c28["28 · d90bb09 remote command"]
+  c28 --> c29["29 · 82c2375 manual guide update (docs)"]
 ```
 
-Reading pattern to notice: **services before commands** (commits 6→7, 9→10→11),
-**one library per commit at most** (1, 2, 12), and **tests land in the same
-commit as the code they cover** from commit 4 onward.
+Reading pattern to notice: **services before commands** (commits 6→7, 9→10→11,
+24→25), **one library per commit at most** (1, 2, 12), **tests land in the same
+commit as the code they cover** from commit 4 onward, and **the CLI vocabulary
+converges on Git's** (25, 26, 28) after an initial exploratory phase.
 
 ## 2. Architecture at HEAD
 
 ```mermaid
 flowchart TD
-  user["User at terminal"] --> prog["Program.cs<br/>ConsoleAppFramework 5.8.1<br/>registers: root, init, save,<br/>history, restore, diff, sync, update"]
+  user["User at terminal"] --> prog["Program.cs<br/>ConsoleAppFramework<br/>root · init · status · add · commit<br/>log · diff · checkout · push · pull<br/>remote · setup"]
   prog --> cmds["Commands/*.cs (thin)<br/>arg mapping + exit codes<br/>Spectre.Console 0.57.2 rendering"]
   cmds --> core["DriveGit.Core — no NuGet packages (BCL only)"]
   core --> obj["ObjectStore<br/>SHA-256 CAS"]
-  core --> snap["SnapshotService + CommitManifest<br/>HistoryService · RestoreService<br/>DiffService · SyncService · RepositoryConfig"]
+  core --> staging["StagingService + RepositoryIndex<br/>staging area in index.json"]
+  core --> snap["SnapshotService (Save / CommitStaged)<br/>HistoryService · RestoreService · DiffService<br/>StatusService · SyncService<br/>RepositoryConfig · RemoteUrl"]
   core --> remote["IRemoteStore<br/>List / Upload / Download"]
-  snap --> store[(".drivegit/<br/>objects · commits · refs · index")]
+  snap --> store[(".drivegit/<br/>objects · commits · refs · index.json<br/>HEAD · config.json")]
   obj --> store
+  staging --> store
   remote --> local["LocalFolderRemoteStore<br/>(Core — tests + local remotes)"]
   remote --> gdrive["GoogleDriveRemoteStore + DriveLister<br/>+ GoogleAuthService (OAuth)<br/>DriveGit.Drive — Google.Apis.Drive.v3 1.78.0.4327"]
   gdrive --> drive[("Google Drive folder<br/>mirrors .drivegit layout")]
@@ -79,20 +123,22 @@ What the diagram is really saying — four rules the commits enforce:
 1. **Thin CLI, fat Core.** `Program.cs` and `Commands/*.cs` only parse, map,
    call one Core service, and render via Spectre.Console (commit 2's split).
    All engine logic lives in `DriveGit.Core` services, which is why commits
-   6 and 10 could land services before any command existed.
+   6, 10 and 24 could land services before any command existed.
 2. **Core has zero NuGet dependencies.** SHA-256, file IO, JSON — all BCL
    (commit 4). The Google client is reflection-heavy, so it lives in its own
    `DriveGit.Drive` project (commit 12) and Core never references it; the CLI
    project is the only place the layers meet.
-3. **`IRemoteStore` is the Phase 2 seam.** `SyncService` (commit 10) speaks
-   only List/Upload/Download. `LocalFolderRemoteStore` makes it testable
-   offline; `GoogleDriveRemoteStore` (commit 14) is a drop-in second
-   implementation. `sync`/`update` pick between them from `RepositoryConfig`.
-4. **Storage is DriveGit's own format.** `.drivegit/` holds content-addressed
-   `objects/`, `commits/` manifests, `refs/`, and `index.json` — never a raw
-   `.git` folder, and working-tree files only reach Drive as objects via
-   `save` → `sync`. Machine-local `config.json` (remote folder id / local
-   remote path) is never synced in either direction.
+3. **`IRemoteStore` is the Phase 2 seam, and `RemoteUrl` picks the backend.**
+   `SyncService` (commit 10) speaks only List/Upload/Download.
+   `LocalFolderRemoteStore` makes it testable offline; `GoogleDriveRemoteStore`
+   (commit 14) is a drop-in second implementation. `config.json` stores a
+   remote URL (`local:`, `drive:`, `drive:id=`) via `RemoteUrl`/`RepositoryConfig`
+   (commits 27–28), and `push`/`pull` choose the backend from it.
+4. **Storage is DriveGit's own format, with a real staging area.** `.drivegit/`
+   holds content-addressed `objects/`, `commits/` manifests, `refs/`, and
+   `index.json` = `{ branch, head, staged }` (commit 24) — never a raw `.git`
+   folder, and working-tree files only reach Drive as objects via
+   `add`+`commit` → `push`. Machine-local `config.json` is excluded from sync.
 
 ## 3. Reference
 
@@ -101,7 +147,7 @@ What the diagram is really saying — four rules the commits enforce:
 | Package | Version | Project | First commit | Responsibility |
 |---------|---------|---------|--------------|----------------|
 | ConsoleAppFramework | 5.8.1 | `src/DriveGit` | `6f4d3c7` | CLI parsing and dispatch; source-generated (NativeAOT-safe), owns `--help`/`--version` |
-| Spectre.Console | 0.57.2 | `src/DriveGit` | `aac041c` | All rich console rendering: markup, tables, errors, progress |
+| Spectre.Console | 0.57.2 | `src/DriveGit` | `aac041c` | All rich console rendering: markup, tables, errors, hyperlinks |
 | *(none — BCL only)* | — | `src/DriveGit.Core` | `c2f356e` | The engine: SHA-256 hashing, file IO, JSON. Deliberately dependency-free |
 | Google.Apis.Drive.v3 | 1.78.0.4327 | `src/DriveGit.Drive` | `f4ffe79` | Google Drive API v3 client: file list/create/update/download, resumable uploads; brings `Google.Apis.Auth` (desktop OAuth) transitively |
 | xunit | 2.9.3 | `tests/DriveGit.Tests` | `c2f356e` | Test framework |
@@ -115,20 +161,29 @@ What the diagram is really saying — four rules the commits enforce:
 | Command | File | Core service(s) | Storage touched |
 |---------|------|-----------------|-----------------|
 | *(root)* | `src/DriveGit/Program.cs` | — | — (prints help hint via Spectre.Console) |
-| `init` | `src/DriveGit/Commands/InitCommands.cs` | — (layout creation; `RepositoryConfig` since commit 11) | Creates `.drivegit/{objects,commits,refs/branches}`, `config.json`, `HEAD` |
-| `save` | `src/DriveGit/Commands/SaveCommands.cs` | `SnapshotService` + `ObjectStore` + `CommitManifest` | Writes objects + new commit manifest + refs/index |
-| `history` | `src/DriveGit/Commands/HistoryCommands.cs` | `HistoryService` | Reads `commits/` + refs |
-| `restore` | `src/DriveGit/Commands/RestoreCommands.cs` | `RestoreService` (+ `ObjectStore`) | Reads objects; writes working-tree files |
-| `diff` | `src/DriveGit/Commands/DiffCommands.cs` | `DiffService` | Reads two commit manifests |
-| `sync` (push) | `src/DriveGit/Commands/SyncCommands.cs` | `SyncService` over `IRemoteStore` (`LocalFolderRemoteStore` or `GoogleDriveRemoteStore`, chosen via `RepositoryConfig`) | Uploads `.drivegit/` (excluding machine-local `config.json`); refs last |
-| `update` (pull) | `src/DriveGit/Commands/UpdateCommands.cs` | `SyncService` over `IRemoteStore` | Downloads missing/changed `.drivegit/` metadata only; working tree untouched — run `restore` after |
+| `init` | `src/DriveGit/Commands/InitCommands.cs` | RepositoryConfig | Creates `.drivegit/{objects,commits,refs/branches}`, `config.json`, `HEAD`, `index.json` |
+| `status` | `src/DriveGit/Commands/StatusCommands.cs` | StatusService (+ RepositoryIndex, HistoryService) | Reads `HEAD`, ref, `index.json`, commit manifest, objects; hashes working tree in memory (no writes) |
+| `add` | `src/DriveGit/Commands/AddCommands.cs` | StagingService (+ ObjectStore, RepositoryIndex) | Writes objects + `index.json` |
+| `commit` | `src/DriveGit/Commands/CommitCommands.cs` | SnapshotService.CommitStaged | Writes `commits/<id>.json`, branch ref, `index.json` |
+| `log` | `src/DriveGit/Commands/HistoryCommands.cs` | HistoryService | Reads `commits/` + refs |
+| `diff` | `src/DriveGit/Commands/DiffCommands.cs` | DiffService | Reads two commit manifests |
+| `checkout` | `src/DriveGit/Commands/RestoreCommands.cs` | RestoreService (+ ObjectStore, HistoryService) | Reads objects; writes/deletes working-tree files |
+| `push` | `src/DriveGit/Commands/SyncCommands.cs` | SyncService over `IRemoteStore` (chosen via `RemoteUrl`: `LocalFolderRemoteStore` or `GoogleDriveRemoteStore`) | Uploads `.drivegit/` (excluding `config.json`); refs last |
+| `pull` | `src/DriveGit/Commands/UpdateCommands.cs` | SyncService over `IRemoteStore` | Downloads missing/changed `.drivegit/` metadata only; working tree untouched — run `checkout` after |
+| `remote` | `src/DriveGit/Commands/RemoteCommands.cs` | RepositoryConfig + RemoteUrl | Reads/writes `config.json` (`add`, `remove`, `set-url`, list) |
+| `setup` | `src/DriveGit/Commands/SetupCommands.cs` | GoogleAuthService + SetupGuide (Drive) | Writes `credentials.json` under `%LOCALAPPDATA%\DriveGit\` (outside the repo) |
+
+`save`, `history`, `restore`, `sync`, `update` are no longer registered since
+`8da9c65`; `SaveCommands.cs` still compiles but is dead CLI surface.
 
 ### Where to read next
 
 Follow the timeline, then read in this order at HEAD: `src/DriveGit/Program.cs`
-(12 lines — the whole command surface) → `Commands/SaveCommands.cs` (thinnest
-possible command) → `src/DriveGit.Core/SnapshotService.cs` →
-`ObjectStore.cs` → `src/DriveGit.Core/Remote/IRemoteStore.cs` →
-`SyncService.cs` → `src/DriveGit.Drive/GoogleDriveRemoteStore.cs`. Each test
-file in `tests/DriveGit.Tests/` is named after the commit that introduced its
-subject — the fastest way to re-derive "why" for any Core class.
+(15 lines — the whole command surface) → `Commands/StatusCommands.cs` (read
+only, three-state comparison) → `Commands/AddCommands.cs` → `Core/StagingService.cs`
+→ `Core/RepositoryIndex.cs` → `Core/SnapshotService.cs` (`CommitStaged` →
+`WriteCommit`) → `Core/StatusService.cs` → `Core/ObjectStore.cs` →
+`Core/Remote/IRemoteStore.cs` → `Core/SyncService.cs` → `Core/RemoteUrl.cs` →
+`src/DriveGit.Drive/GoogleDriveRemoteStore.cs`. Each test file in
+`tests/DriveGit.Tests/` is named after the commit that introduced its subject —
+the fastest way to re-derive "why" for any Core class.
