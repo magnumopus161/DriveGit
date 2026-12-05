@@ -77,6 +77,34 @@ public sealed class GoogleAuthService
         File.Copy(sourceFullPath, destinationFullPath, overwrite: true);
     }
 
+    /// <summary>Install the newest valid <c>client_secret*.json</c> found in the downloads folder; returns its path or <c>null</c>.</summary>
+    public string? TryInstallLatestDownloadedCredentials(string? downloadsFolder = null)
+    {
+        var folder = downloadsFolder
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+        if (!Directory.Exists(folder))
+        {
+            return null;
+        }
+
+        var candidates = Directory.EnumerateFiles(folder, "client_secret*.json")
+            .OrderByDescending(p => File.GetLastWriteTimeUtc(p));
+        foreach (var candidate in candidates)
+        {
+            try
+            {
+                InstallCredentialsFile(candidate);
+                return Path.GetFullPath(candidate);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                continue;
+            }
+        }
+
+        return null;
+    }
+
     public async Task<DriveService> CreateServiceAsync(CancellationToken cancellationToken = default)
     {
         if (!File.Exists(CredentialsPath))

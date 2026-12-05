@@ -134,4 +134,89 @@ public class GoogleAuthServiceTests
             }
         }
     }
+
+    [Fact]
+    public void TryInstallLatest_NewestValidWins()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "drivegit-install-tests-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var downloads = Path.Combine(root, "downloads");
+            Directory.CreateDirectory(downloads);
+            var older = Path.Combine(downloads, "client_secret_old.json");
+            var newer = Path.Combine(downloads, "client_secret_new.json");
+            File.WriteAllText(older, "{\"installed\":{\"client_id\":\"old\"}}");
+            File.WriteAllText(newer, "{\"installed\":{\"client_id\":\"new\"}}");
+            File.SetLastWriteTimeUtc(older, DateTime.UtcNow.AddHours(-1));
+            File.SetLastWriteTimeUtc(newer, DateTime.UtcNow);
+            var destination = Path.Combine(root, "dest", "credentials.json");
+            var service = new GoogleAuthService(destination, Path.Combine(root, "tokens"));
+
+            var installedFrom = service.TryInstallLatestDownloadedCredentials(downloads);
+
+            Assert.Equal(newer, installedFrom);
+            Assert.Equal(File.ReadAllText(newer), File.ReadAllText(destination));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void TryInstallLatest_InvalidNewestSkippedForOlderValid()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "drivegit-install-tests-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var downloads = Path.Combine(root, "downloads");
+            Directory.CreateDirectory(downloads);
+            var older = Path.Combine(downloads, "client_secret_old.json");
+            var newer = Path.Combine(downloads, "client_secret_new.json");
+            File.WriteAllText(older, "{\"installed\":{\"client_id\":\"old\"}}");
+            File.WriteAllText(newer, "not json");
+            File.SetLastWriteTimeUtc(older, DateTime.UtcNow.AddHours(-1));
+            File.SetLastWriteTimeUtc(newer, DateTime.UtcNow);
+            var destination = Path.Combine(root, "dest", "credentials.json");
+            var service = new GoogleAuthService(destination, Path.Combine(root, "tokens"));
+
+            var installedFrom = service.TryInstallLatestDownloadedCredentials(downloads);
+
+            Assert.Equal(older, installedFrom);
+            Assert.Equal(File.ReadAllText(older), File.ReadAllText(destination));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void TryInstallLatest_NoCandidatesReturnsNull()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "drivegit-install-tests-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var downloads = Path.Combine(root, "downloads");
+            Directory.CreateDirectory(downloads);
+            var destination = Path.Combine(root, "dest", "credentials.json");
+            var service = new GoogleAuthService(destination, Path.Combine(root, "tokens"));
+
+            Assert.Null(service.TryInstallLatestDownloadedCredentials(downloads));
+            Assert.False(File.Exists(destination));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
 }

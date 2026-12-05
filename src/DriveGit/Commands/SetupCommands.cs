@@ -39,6 +39,14 @@ public static class SetupCommands
             return 0;
         }
 
+        var downloadedFrom = auth.TryInstallLatestDownloadedCredentials();
+        if (downloadedFrom is not null)
+        {
+            AnsiConsole.MarkupLine($"[green]Detected downloaded credentials at {Markup.Escape(downloadedFrom)} and installed them at {Markup.Escape(auth.CredentialsPath)}[/]");
+            AnsiConsole.MarkupLine("Run [bold]drivegit sync[/] inside a project folder to sign in.");
+            return 0;
+        }
+
         AnsiConsole.MarkupLine($"[yellow]Google credentials not found at {Markup.Escape(auth.CredentialsPath)}[/]");
         AnsiConsole.MarkupLine($"The folder [bold]{Markup.Escape(credentialsDir)}[/] has been created for you.");
         AnsiConsole.MarkupLine("Follow these steps:");
@@ -53,7 +61,7 @@ public static class SetupCommands
                 PrintStep(step.Number, step.Title, step.Url);
             }
         }
-        AnsiConsole.MarkupLine("  5. Run this command with the path of the downloaded JSON (it copies the file for you):");
+        AnsiConsole.MarkupLine("  5. Download the JSON (setup checks your Downloads folder automatically on the next run), or run this command with its path:");
         AnsiConsole.MarkupLine("     [bold]drivegit setup --credentials-file \"<downloaded-json-path>\"[/]");
         AnsiConsole.MarkupLine($"     Or move it yourself to [bold]{Markup.Escape(credentialsDir)}\\credentials.json[/]");
         AnsiConsole.MarkupLine("  6. Run [bold]drivegit sync[/] inside a project folder and sign in in your browser.");
