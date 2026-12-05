@@ -6,12 +6,22 @@ public sealed record SyncResult(
     IReadOnlyList<string> Downloaded,
     int Skipped);
 
+public enum SyncDirection
+{
+    Push,
+    Pull,
+}
+
+/// <summary>One transferred file during a push or pull, with its position in the transfer plan.</summary>
+public sealed record SyncProgress(SyncDirection Direction, string RelativePath, int Current, int Total);
+
 /// <summary>
 /// Pushes and pulls <c>.drivegit/</c> contents (objects, commits, index, refs)
 /// through an <see cref="IRemoteStore"/>. <c>config.json</c> is machine-local
 /// and is never transferred in either direction. The working tree is never
 /// touched. Immutable paths (<c>objects/</c>, <c>commits/</c>) are skipped when
 /// present; mutable paths (<c>index.json</c>, <c>refs/</c>) are compared by content.
+/// The transfer plan is computed first so progress can report a known total.
 /// </summary>
 public sealed class SyncService
 {
@@ -23,19 +33,21 @@ public sealed class SyncService
         _remote = remote;
     }
 
-    public async Task<SyncResult> PushAsync(string repositoryDirectory, CancellationToken cancellationToken = default)
+    public async Task<SyncResult> PushAsync(
+        string repositoryDirectory,
+        IProgress<SyncProgress>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(repositoryDirectory);
         var driveGitDir = Path.Combine(Path.GetFullPath(repositoryDirectory), ".drivegit");
         var remoteByPath = (await _remote.ListAsync(cancellationToken))
             .ToDictionary(e => e.RelativePath, StringComparer.Ordinal);
 
-        var uploaded = new List<string>();
+        var toUpload = new List<string>();
         var skipped = 0;
         foreach (var (relativePath, fullPath) in EnumerateDriveGitFiles(driveGitDir))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var content = File.ReadAllBytes(fullPath);
             if (remoteByPath.ContainsKey(relativePath))
             {
                 if (IsImmutable(relativePath))
@@ -45,21 +57,36 @@ public sealed class SyncService
                 }
 
                 var remoteContent = await _remote.DownloadAsync(relativePath, cancellationToken);
-                if (remoteContent is not null && remoteContent.SequenceEqual(content))
+                if (remoteContent is not null && remoteContent.SequenceEqual(File.ReadAllBytes(fullPath)))
                 {
                     skipped++;
                     continue;
                 }
             }
 
-            await _remote.UploadAsync(relativePath, content, cancellationToken);
+            toUpload.Add(relativePath);
+        }
+
+        var uploaded = new List<string>();
+        for (var i = 0; i < toUpload.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var relativePath = toUpload[i];
+            var fullPath = Path.Combine(
+                driveGitDir,
+                relativePath.Replace('/', Path.DirectorySeparatorChar));
+            await _remote.UploadAsync(relativePath, File.ReadAllBytes(fullPath), cancellationToken);
             uploaded.Add(relativePath);
+            progress?.Report(new SyncProgress(SyncDirection.Push, relativePath, i + 1, toUpload.Count));
         }
 
         return new SyncResult(uploaded, [], skipped);
     }
 
-    public async Task<SyncResult> PullAsync(string repositoryDirectory, CancellationToken cancellationToken = default)
+    public async Task<SyncResult> PullAsync(
+        string repositoryDirectory,
+        IProgress<SyncProgress>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(repositoryDirectory);
         var driveGitDir = Path.Combine(Path.GetFullPath(repositoryDirectory), ".drivegit");
@@ -73,7 +100,7 @@ public sealed class SyncService
             .ThenBy(e => e.RelativePath, StringComparer.Ordinal)
             .ToList();
 
-        var downloaded = new List<string>();
+        var plan = new List<(string RelativePath, byte[]? Content)>();
         var skipped = 0;
         foreach (var entry in remoteEntries)
         {
@@ -96,20 +123,31 @@ public sealed class SyncService
                     continue;
                 }
 
-                File.WriteAllBytes(localPath, remoteContent);
-                downloaded.Add(entry.RelativePath);
+                plan.Add((entry.RelativePath, remoteContent));
                 continue;
             }
 
-            var content = await _remote.DownloadAsync(entry.RelativePath, cancellationToken);
+            plan.Add((entry.RelativePath, null));
+        }
+
+        var downloaded = new List<string>();
+        for (var i = 0; i < plan.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var (relativePath, content) = plan[i];
+            content ??= await _remote.DownloadAsync(relativePath, cancellationToken);
             if (content is null)
             {
                 continue;
             }
 
+            var localPath = Path.Combine(
+                driveGitDir,
+                relativePath.Replace('/', Path.DirectorySeparatorChar));
             Directory.CreateDirectory(Path.GetDirectoryName(localPath)!);
             File.WriteAllBytes(localPath, content);
-            downloaded.Add(entry.RelativePath);
+            downloaded.Add(relativePath);
+            progress?.Report(new SyncProgress(SyncDirection.Pull, relativePath, i + 1, plan.Count));
         }
 
         return new SyncResult([], downloaded, skipped);

@@ -128,6 +128,68 @@ public class SyncServiceTests
         }
     }
 
+    [Fact]
+    public async Task Push_ReportsProgressForEveryUpload()
+    {
+        var root = CreateRepository();
+        var remoteRoot = CreateTempRoot();
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "a.txt"), "hello");
+            new SnapshotService(CreateStore(root)).Save(root, "first");
+            var sync = new SyncService(new LocalFolderRemoteStore(remoteRoot));
+            var progress = new CollectingProgress<SyncProgress>();
+
+            var result = await sync.PushAsync(root, progress);
+
+            Assert.Equal(result.Uploaded, progress.Items.Select(p => p.RelativePath).ToArray());
+            Assert.All(progress.Items, p => Assert.Equal(SyncDirection.Push, p.Direction));
+            Assert.All(progress.Items, p => Assert.Equal(progress.Items.Count, p.Total));
+            Assert.Equal(Enumerable.Range(1, progress.Items.Count), progress.Items.Select(p => p.Current));
+        }
+        finally
+        {
+            DeleteIfExists(root);
+            DeleteIfExists(remoteRoot);
+        }
+    }
+
+    [Fact]
+    public async Task Pull_ReportsProgressForEveryDownload()
+    {
+        var rootA = CreateRepository();
+        var rootB = CreateRepository();
+        var remoteRoot = CreateTempRoot();
+        try
+        {
+            File.WriteAllText(Path.Combine(rootA, "a.txt"), "hello");
+            new SnapshotService(CreateStore(rootA)).Save(rootA, "first");
+            var sync = new SyncService(new LocalFolderRemoteStore(remoteRoot));
+            await sync.PushAsync(rootA);
+            var progress = new CollectingProgress<SyncProgress>();
+
+            var result = await sync.PullAsync(rootB, progress);
+
+            Assert.Equal(result.Downloaded, progress.Items.Select(p => p.RelativePath).ToArray());
+            Assert.All(progress.Items, p => Assert.Equal(SyncDirection.Pull, p.Direction));
+            Assert.All(progress.Items, p => Assert.Equal(progress.Items.Count, p.Total));
+            Assert.Equal(Enumerable.Range(1, progress.Items.Count), progress.Items.Select(p => p.Current));
+        }
+        finally
+        {
+            DeleteIfExists(rootA);
+            DeleteIfExists(rootB);
+            DeleteIfExists(remoteRoot);
+        }
+    }
+
+    private sealed class CollectingProgress<T> : IProgress<T>
+    {
+        public List<T> Items { get; } = [];
+
+        public void Report(T value) => Items.Add(value);
+    }
+
     private static ObjectStore CreateStore(string root) =>
         new(Path.Combine(root, ".drivegit", "objects"));
 
