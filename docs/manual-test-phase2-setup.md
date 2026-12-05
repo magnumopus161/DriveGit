@@ -49,7 +49,7 @@ Four Google pages open one at a time. After finishing each page, press
 |---|---|---|
 | 1/4 | Create a Google Cloud project | Sign in, create or select a project (any name), make sure it is selected at the top |
 | 2/4 | Google Drive API library | Click **Enable** |
-| 3/4 | Google Auth Platform | App name `DriveGit`; user support email: your email; Audience **External**; contact information: your email |
+| 3/4 | Google Auth Platform | App name `DriveGit`; user support email: your email; Audience **External**; contact information: your email. If Google later blocks sign-in with an “access denied / not verified” error, open **Audience** and add your email under **Test users**, then run `drivegit sync` again |
 | 4/4 | Create OAuth client | **Create client** -> Application type **Desktop app** -> **Create** -> **Download JSON** |
 
 Expected at the end of the wizard: exit code `1` with steps 5-6 printed.

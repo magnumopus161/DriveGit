@@ -16,6 +16,13 @@ public class SetupGuideTests
     }
 
     [Fact]
+    public void Step3_TitleMentionsContactInformationAndTestUsersFallback()
+    {
+        Assert.Contains("contact information", SetupGuide.Steps[2].Title);
+        Assert.Contains("Test users", SetupGuide.Steps[2].Title);
+    }
+
+    [Fact]
     public void Step4_TitleMentionsCreateClientAndDesktopApp()
     {
         Assert.Contains("Create client", SetupGuide.Steps[3].Title);
