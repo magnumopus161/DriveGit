@@ -95,7 +95,7 @@ public sealed class SyncService
         Directory.CreateDirectory(Path.Combine(driveGitDir, "refs", "branches"));
 
         var remoteEntries = (await _remote.ListAsync(cancellationToken))
-            .Where(e => e.RelativePath != "config.json")
+            .Where(e => e.RelativePath != "config.json" && e.RelativePath != "mirror.json")
             .OrderBy(e => WritePriority(e.RelativePath))
             .ThenBy(e => e.RelativePath, StringComparer.Ordinal)
             .ToList();
@@ -166,7 +166,7 @@ public sealed class SyncService
                     .Replace(Path.DirectorySeparatorChar, '/')
                     .Replace(Path.AltDirectorySeparatorChar, '/'),
                 FullPath: fullPath))
-            .Where(f => f.RelativePath != "config.json")
+            .Where(f => f.RelativePath != "config.json" && f.RelativePath != "mirror.json")
             .OrderBy(f => WritePriority(f.RelativePath))
             .ThenBy(f => f.RelativePath, StringComparer.Ordinal)
             .ToList();

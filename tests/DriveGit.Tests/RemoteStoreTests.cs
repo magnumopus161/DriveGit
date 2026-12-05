@@ -58,6 +58,27 @@ public class RemoteStoreTests
         }
     }
 
+    [Fact]
+    public async Task Delete_RemovesFileAndMissingPathIsNoOp()
+    {
+        var root = CreateTempRoot();
+        try
+        {
+            var store = new LocalFolderRemoteStore(root);
+            await store.UploadAsync("hello.txt", Encoding.UTF8.GetBytes("hello"));
+
+            await store.DeleteAsync("hello.txt");
+            await store.DeleteAsync("hello.txt");
+
+            Assert.Null(await store.DownloadAsync("hello.txt"));
+            Assert.Empty(await store.ListAsync());
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData("../evil")]
     [InlineData("/absolute/path")]

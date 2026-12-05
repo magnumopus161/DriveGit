@@ -98,6 +98,19 @@ public sealed class GoogleDriveRemoteStore : IRemoteStore
         return stream.ToArray();
     }
 
+    public async Task DeleteAsync(string relativePath, CancellationToken cancellationToken = default)
+    {
+        RemotePathValidator.Validate(relativePath);
+        var fileIds = await EnsureFileIdsAsync(cancellationToken);
+        if (!fileIds.TryGetValue(relativePath, out var fileId))
+        {
+            return;
+        }
+
+        await _service.Files.Delete(fileId).ExecuteAsync(cancellationToken);
+        fileIds.Remove(relativePath);
+    }
+
     private async Task<Dictionary<string, string>> EnsureFileIdsAsync(CancellationToken cancellationToken)
     {
         if (_fileIdsByPath is not null)

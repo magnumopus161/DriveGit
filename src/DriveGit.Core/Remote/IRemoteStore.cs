@@ -14,4 +14,6 @@ public interface IRemoteStore
     Task UploadAsync(string relativePath, byte[] content, CancellationToken cancellationToken = default);
 
     Task<byte[]?> DownloadAsync(string relativePath, CancellationToken cancellationToken = default);
+
+    Task DeleteAsync(string relativePath, CancellationToken cancellationToken = default);
 }

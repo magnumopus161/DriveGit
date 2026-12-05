@@ -53,6 +53,31 @@ public sealed class LocalFolderRemoteStore : IRemoteStore
         return Task.FromResult(File.Exists(path) ? File.ReadAllBytes(path) : null);
     }
 
+    public Task DeleteAsync(string relativePath, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var path = ToLocalPath(relativePath);
+        if (!File.Exists(path))
+        {
+            return Task.CompletedTask;
+        }
+
+        File.Delete(path);
+        PruneEmptyDirectories(Path.GetDirectoryName(path)!);
+        return Task.CompletedTask;
+    }
+
+    private void PruneEmptyDirectories(string directory)
+    {
+        while (directory.Length > _rootDirectory.Length
+            && directory.StartsWith(_rootDirectory, StringComparison.Ordinal)
+            && !Directory.EnumerateFileSystemEntries(directory).Any())
+        {
+            Directory.Delete(directory);
+            directory = Path.GetDirectoryName(directory)!;
+        }
+    }
+
     private string ToLocalPath(string relativePath)
     {
         RemotePathValidator.Validate(relativePath);
