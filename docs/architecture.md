@@ -3,7 +3,7 @@
 Tài liệu này trả lời hai câu hỏi: **code được tổ chức như thế nào** và
 **từng method làm gì**. Phạm vi là toàn bộ code tự viết trong `src/`
 (ba project `DriveGit`, `DriveGit.Core`, `DriveGit.Drive`) tính đến commit
-`82c2375`. Method trong `tests/` và code sinh tự động trong `obj/` không thuộc
+`bf664e9`. Method trong `tests/` và code sinh tự động trong `obj/` không thuộc
 phạm vi. Lịch sử “commit nào sinh ra file nào” nằm ở
 [`docs/read-the-code.md`](read-the-code.md); file này tập trung vào kiến trúc
 hiện tại và ý nghĩa từng method.
@@ -31,14 +31,14 @@ Quy ước đọc bảng method:
 ```mermaid
 flowchart TD
   user["Người dùng gõ lệnh"] --> prog["src/DriveGit/Program.cs<br/>ConsoleAppFramework: root + 11 lệnh<br/>init · status · add · commit · log · diff<br/>checkout · push · pull · remote · setup"]
-  prog --> cmds["Commands/*.cs — lớp CLI mỏng<br/>kiểm tra .drivegit, gọi service,<br/>in kết quả bằng Spectre.Console, trả 0/1"]
-  cmds --> core["DriveGit.Core — engine, KHÔNG có NuGet package<br/>ObjectStore · SnapshotService · StagingService<br/>StatusService · RepositoryIndex · HistoryService<br/>RestoreService · DiffService · SyncService<br/>RepositoryConfig · RemoteUrl"]
+  prog --> cmds["Commands/*.cs — lớp CLI mỏng<br/>kiểm tra .drivegit, gọi service,<br/>in kết quả bằng Spectre.Console, trả 0/1<br/>SyncProgressRunner: progress bar khi terminal interactive"]
+  cmds --> core["DriveGit.Core — engine, KHÔNG có NuGet package<br/>ObjectStore · SnapshotService · StagingService<br/>StatusService · RepositoryIndex · HistoryService<br/>RestoreService · DiffService · SyncService<br/>TreeMirrorService · RepositoryConfig · RemoteUrl"]
   cmds --> driveproj["DriveGit.Drive — cầu nối Google<br/>GoogleAuthService · DriveLister · DrivePathMapper<br/>GoogleDriveRemoteStore · DriveRemoteFolder · SetupGuide"]
   core --> store[(".drivegit/<br/>objects · commits · refs · index.json (staging)<br/>HEAD · config.json")]
-  core --> seam["IRemoteStore<br/>ListAsync / UploadAsync / DownloadAsync"]
+  core --> seam["IRemoteStore<br/>ListAsync / UploadAsync / DownloadAsync / DeleteAsync"]
   seam --> local["LocalFolderRemoteStore<br/>dùng cho test + remote thư mục local"]
   seam --> gdrive["GoogleDriveRemoteStore<br/>Google.Apis.Drive.v3 + OAuth"]
-  gdrive --> gfolder[("Một thư mục trên Google Drive<br/>cấu trúc thư mục mirror .drivegit/")]
+  gdrive --> gfolder[("Một thư mục trên Google Drive<br/>.drivegit/ metadata + file HEAD mirror ở gốc")]
   tests["tests/DriveGit.Tests<br/>xUnit + CsCheck property tests"] --> core
   tests --> driveproj
 ```
@@ -83,6 +83,22 @@ Bốn ý tưởng cốt lõi nằm trong định dạng này:
    đường dẫn remote local của từng máy nên bị loại khỏi sync ở cả hai chiều;
    mọi thứ còn lại trong `.drivegit/` (gồm cả `HEAD`) đều sync được.
 
+Phía remote (thư mục Google Drive hoặc thư mục local) từ commit `b145240` có
+hai lớp:
+
+```text
+<remote>/
+├── .drivegit/                 # metadata đồng bộ từ máy lên
+│   ├── objects/ · commits/ · refs/
+│   ├── index.json · HEAD
+│   └── mirror.json            # sổ theo dõi mirror: đường dẫn → hash (do TreeMirrorService ghi)
+└── <file dự án>…              # bản mirror của cây HEAD, giữ nguyên tên thật để người mở Drive đọc được
+```
+
+`mirror.json` là trạng thái của remote (không phải của repo) nên cũng bị loại
+khỏi sync như `config.json`; pull vẫn đọc được metadata kiểu cũ nằm ngay ở gốc
+remote để tương thích ngược.
+
 ## 2. Luồng xử lý của từng lệnh
 
 ```text
@@ -93,8 +109,9 @@ drivegit commit -m "…"          → SnapshotService.CommitStaged: manifest t�
 drivegit log                     → HistoryService.List: HEAD → ref nhánh → lần theo Parent, mới nhất trước
 drivegit diff <from> <to>         → DiffService.Compare: so manifest theo (path, hash) → Added/Removed/Changed/Unchanged
 drivegit checkout <id|prefix>     → ResolveId → RestoreService.Restore: xóa file thừa, ghi lại file từ objects, dọn thư mục rỗng
-drivegit push                    → chọn remote từ config (RemoteUrl) → SyncService.PushAsync
-drivegit pull                    → chọn remote như push → SyncService.PullAsync (chỉ metadata, không đụng working tree)
+drivegit push                    → chọn remote từ config (RemoteUrl) → SyncService.PushAsync (có progress)
+                                 → TreeMirrorService.MirrorAsync: mirror cây HEAD lên gốc remote
+drivegit pull                    → chọn remote như push → SyncService.PullAsync (có progress; chỉ metadata, không đụng working tree)
 drivegit remote [add|remove|set-url|-v]
                                  → RepositoryConfig.WithRemote: quản lý remote duy nhất tên origin
 drivegit setup [--open|-f <json>] → hướng dẫn/cài credentials Google vào %LOCALAPPDATA%\DriveGit\credentials.json
@@ -116,6 +133,7 @@ Spectre.Console để tránh lỗi định dạng/trích markup.
 | `RepositoryStatus` | `DriveGit.Core` | Kết quả `status`: `Branch`, `Head`, cùng 3 nhóm staged (`StagedAdded/Deleted/Modified`) và 3 nhóm unstaged (`UnstagedAdded/Deleted/Modified`); property `IsClean` = tất cả rỗng |
 | `SnapshotDiff` | `DriveGit.Core` | Kết quả diff cấp đường dẫn: `Added`, `Removed`, `Changed`, `UnchangedCount` |
 | `SyncResult` | `DriveGit.Core` | Kết quả một chiều sync: `Uploaded` **hoặc** `Downloaded` có dữ liệu, chiều còn lại rỗng, kèm `Skipped` |
+| `SyncProgress` (+ `SyncDirection`) | `DriveGit.Core` | Một file vừa được truyền: `Direction` (`Push`/`Pull`), `RelativePath`, `Current`, `Total` (vị trí trong kế hoạch truyền đã tính trước) |
 | `RepositoryConfig` | `DriveGit.Core` | Cấu hình máy-local trong `config.json`: `Version`, `DefaultBranch`, `RemoteFolderId`, `RemoteFolderName`, `LocalRemotePath` (ba trường remote bị bỏ qua khi ghi nếu `null`) |
 | `RemoteUrl` (+ `RemoteKind`) | `DriveGit.Core` | Remote đã parse: `Kind` (`Local`/`DriveName`/`DriveId`) + `Value`; property `CanonicalUrl` in lại dạng `local:…`, `drive:…`, `drive:id=…` |
 | `RemoteEntry` | `DriveGit.Core` | Một file phía remote: `RelativePath` (`/`-separated), `Size`, `Hash` (có thể `null`) |
@@ -231,29 +249,37 @@ Thuật toán chung: file bất biến (`objects/`, `commits/`) không bao giờ
 đã có phía bên kia thì bỏ qua. File biến thiên (`index.json`, `refs/`, còn lại)
 chỉ truyền khi nội dung khác. Thứ tự ghi luôn là objects → commits → index →
 refs → còn lại, để phía nhận không bao giờ thấy ref trỏ tới object chưa có.
+Metadata trên remote nằm dưới prefix `.drivegit/`; `config.json` (máy-local) và
+`mirror.json` (trạng thái mirror của remote) bị loại ở cả hai chiều. Mỗi chiều
+tính **kế hoạch truyền** trước rồi mới thực thi, nên `SyncProgress` báo được
+`Current/Total` chính xác.
 
 | Method | Ý nghĩa | Vào → Ra / hiệu ứng phụ |
 |---|---|---|
 | `SyncService(remote)` | Constructor: giữ backend `IRemoteStore` đã được chọn ở tầng CLI, null-check | Vào: remote → Ra: instance |
-| `PushAsync(repositoryDirectory, ct)` | Đẩy `.drivegit/` lên remote: liệt kê remote thành dictionary, duyệt file local theo `WritePriority`; bất biến đã có → skip, biến thiên giống hệt → tải xuống so sánh rồi skip, còn lại thì `UploadAsync` | Vào: repo → Ra: `SyncResult` (Uploaded + Skipped); hiệu ứng: ghi lên remote, không đụng working tree |
-| `PullAsync(repositoryDirectory, ct)` | Kéo `.drivegit/` về: tạo sẵn `objects/commits/refs/branches`, liệt kê remote (loại `config.json`), sắp xếp theo `WritePriority`; file local đã có: bất biến → skip, biến thiên → tải xuống so byte mới quyết định ghi hay skip; file chưa có → tải và tạo thư mục chứa | Vào: repo → Ra: `SyncResult` (Downloaded + Skipped); hiệu ứng: ghi file trong `.drivegit/`, **không** đụng working tree — phải chạy `checkout` riêng |
-| `EnumerateDriveGitFiles(driveGitDir)` (private static) | Quét đệ quy một chiều push: chuyển đường dẫn sang `/`, loại `config.json`, sắp theo `WritePriority` rồi theo đường dẫn; thư mục không tồn tại → danh sách rỗng | Vào: thư mục `.drivegit` → Ra: danh sách `(RelativePath, FullPath)` |
+| `PushAsync(repositoryDirectory, progress, ct)` | Đẩy `.drivegit/` lên remote: liệt kê remote thành dictionary (khoá có prefix `.drivegit/`), duyệt file local theo `WritePriority`; bất biến đã có → skip, biến thiên giống hệt → tải xuống so sánh rồi skip, còn lại gom vào danh sách upload. Sau đó upload từng file và báo `SyncProgress` sau mỗi lần | Vào: repo + `IProgress<SyncProgress>?` → Ra: `SyncResult` (Uploaded + Skipped); hiệu ứng: ghi lên remote, không đụng working tree |
+| `PullAsync(repositoryDirectory, progress, ct)` | Kéo `.drivegit/` về: tạo sẵn `objects/commits/refs/branches`, chọn metadata qua `SelectMetadataEntries` (loại `config.json`/`mirror.json`), sắp xếp theo `WritePriority`; file local đã có: bất biến → skip, biến thiên → tải xuống so byte mới quyết định; phần cần ghi gom thành plan rồi mới ghi từng file + báo progress | Vào: repo + `IProgress<SyncProgress>?` → Ra: `SyncResult` (Downloaded + Skipped); hiệu ứng: ghi file trong `.drivegit/`, **không** đụng working tree — phải chạy `checkout` riêng |
+| `SelectMetadataEntries(remoteEntries)` (private static) | Chọn metadata remote: ưu tiên các entry dưới `.drivegit/` (bỏ prefix khi map về đường dẫn repo); nếu chưa có entry nào như vậy thì fallback đọc layout cũ ở gốc remote | Vào: danh sách `RemoteEntry` → Ra: danh sách `(RemotePath, RelativePath)` |
+| `IsLegacyMetadataPath(relativePath)` (private static) | Nhận diện layout cũ: `HEAD`, `index.json`, hoặc tiền tố `objects/`, `commits/`, `refs/` | Vào: đường dẫn → Ra: `bool` |
+| `EnumerateDriveGitFiles(driveGitDir)` (private static) | Quét đệ quy một chiều push: chuyển đường dẫn sang `/`, loại `config.json` và `mirror.json`, sắp theo `WritePriority` rồi theo đường dẫn; thư mục không tồn tại → danh sách rỗng | Vào: thư mục `.drivegit` → Ra: danh sách `(RelativePath, FullPath)` |
 | `IsImmutable(relativePath)` (private static) | Phân loại bất biến: tiền tố `objects/` hoặc `commits/` | Vào: đường dẫn → Ra: `bool` |
 | `WritePriority(relativePath)` (private static) | Số thứ tự ghi an toàn: objects=0, commits=1, index.json=2, refs=3, khác=4 — đảm bảo ref (con trỏ “mới nhất”) luôn đi sau dữ liệu nó trỏ tới | Vào: đường dẫn → Ra: `int` 0–4 |
 
 ### 4.13 `src/DriveGit.Core/Remote/IRemoteStore.cs` — hợp đồng backend
 
-Interface thuần (3 khai báo, không thân method): `ListAsync` liệt kê mọi file
+Interface thuần (4 khai báo, không thân method): `ListAsync` liệt kê mọi file
 phía remote dạng `RemoteEntry`; `UploadAsync` ghi đè một file theo đường dẫn
 tương đối `/`-separated; `DownloadAsync` đọc một file, không có thì trả `null`
-(thay vì ném — sync dựa vào quy ước này để phân biệt “chưa có” với “lỗi”).
-Đây là điểm duy nhất `SyncService` biết về backend.
+(thay vì ném — sync dựa vào quy ước này để phân biệt “chưa có” với “lỗi”);
+`DeleteAsync` xoá một file (dùng bởi mirror để dọn file đã biến mất khỏi HEAD).
+Đây là điểm duy nhất `SyncService`/`TreeMirrorService` biết về backend.
 
 | Method | Ý nghĩa | Vào → Ra |
 |---|---|---|
 | `ListAsync(ct)` | Liệt kê toàn bộ file remote | Ra: `IReadOnlyList<RemoteEntry>` |
 | `UploadAsync(relativePath, content, ct)` | Ghi (ghi đè) một file | Vào: đường dẫn tương đối + bytes → Ra: `Task` |
 | `DownloadAsync(relativePath, ct)` | Đọc một file | Ra: `byte[]?` (`null` nếu không tồn tại) |
+| `DeleteAsync(relativePath, ct)` | Xoá một file | Vào: đường dẫn tương đối → Ra: `Task`; không tồn tại thì no-op |
 
 ### 4.14 `src/DriveGit.Core/Remote/LocalFolderRemoteStore.cs` — backend thư mục local
 
@@ -263,6 +289,8 @@ tương đối `/`-separated; `DownloadAsync` đọc một file, không có thì
 | `ListAsync(ct)` | Quét đệ quy thư mục gốc, đọc từng file để tính `Size` + SHA-256, sắp xếp ordinal. Thư mục chưa tồn tại → danh sách rỗng (coi như remote trống) | Ra: `RemoteEntry[]`; chỉ đọc |
 | `UploadAsync(relativePath, content, ct)` | Validate đường dẫn, tạo thư mục chứa, ghi đè file | Hiệu ứng: ghi file dưới thư mục gốc |
 | `DownloadAsync(relativePath, ct)` | Validate, đọc file nếu có, không có trả `null` | Ra: `byte[]?` |
+| `DeleteAsync(relativePath, ct)` | Validate, xoá file nếu tồn tại rồi dọn các thư mục rỗng vừa sinh ra (dừng ở thư mục gốc) | Hiệu ứng: xoá file + thư mục rỗng dưới thư mục gốc |
+| `PruneEmptyDirectories(directory)` (private) | Đi ngược từ thư mục vừa xoá lên trên, xoá mọi thư mục rỗng còn lại nhưng không vượt quá thư mục gốc của remote | Vào: thư mục bắt đầu → Ra: void; hiệu ứng: xoá thư mục |
 | `ToLocalPath(relativePath)` (private) | Điểm chặn an toàn duy nhất: qua `RemotePathValidator.Validate` rồi mới nối vào thư mục gốc và đổi `/` thành separator của hệ điều hành | Vào: đường dẫn tương đối → Ra: đường dẫn tuyệt đối trong remote |
 | `ToRelativePath(fullPath)` (private) | Ngược lại: đường dẫn tuyệt đối → đường dẫn tương đối `/`-separated để khớp hợp đồng `IRemoteStore` | Vào: đường dẫn tuyệt đối → Ra: chuỗi tương đối |
 
@@ -315,8 +343,12 @@ bằng Spectre.Console. Logic thật nằm hết ở Core/Drive.
 | `DiffCommands.Diff(fromId, toId, path)` | Resolve cả hai id, gọi `DiffService.Compare`; không khác gì → thông báo xanh; khác → bảng Added/Removed/Changed (màu xanh/đỏ/vàng) kèm dòng tổng kết kể cả số unchanged | Vào: hai id + repo → Ra: `0/1`; chỉ đọc + in |
 | `RestoreCommands.Restore(commitId, path)` | Kiểm tra repo, `ResolveId` tiền tố ≥4 ký tự → id đầy đủ, tạo store + `RestoreService` và khôi phục; in kết quả (lệnh CLI tên là `checkout`) | Vào: id/prefix + repo → Ra: `0/1`; hiệu ứng: thay đổi working tree (xem cảnh báo ở `Restore`) |
 | `SaveCommands.Save(path, message)` | Code cũ của lệnh `save` (snapshot toàn working tree); vẫn biên dịch nhưng **không được đăng ký** ở `Program.cs` kể từ `8da9c65` | Vào: repo + message → Ra: `0/1`; hiệu ứng: ghi snapshot |
-| `SyncCommands.Sync(path)` | **Lõi của `push`**: đọc config; có `LocalRemotePath` → `LocalFolderRemoteStore`; ngược lại tạo `DriveService`, lấy `RemoteFolderId` từ config hoặc tạo thư mục Drive theo `RemoteFolderName` (nếu có) hay tên thư mục repo, lưu id vào config, bọc `GoogleDriveRemoteStore`; cuối cùng `SyncService.PushAsync` | Vào: repo → Ra: `0/1`; hiệu ứng: upload lên remote, có thể tạo thư mục Drive + ghi config |
-| `UpdateCommands.Update(path)` | Đối xứng với push (lệnh CLI tên là `pull`): chọn backend giống hệt, gọi `SyncService.PullAsync`. Chỉ kéo metadata về `.drivegit/`, không tự khôi phục file làm việc | Vào: repo → Ra: `0/1`; hiệu ứng: tải xuống `.drivegit/` |
+| `SyncCommands.Sync(path)` | **Lõi của `push`**: đọc config; có `LocalRemotePath` → `LocalFolderRemoteStore`; ngược lại tạo `DriveService`, lấy `RemoteFolderId` từ config hoặc tạo thư mục Drive theo `RemoteFolderName` (nếu có) hay tên thư mục repo, lưu id vào config, bọc `GoogleDriveRemoteStore`; chạy `SyncProgressRunner.RunAsync("push", …)` quanh `SyncService.PushAsync`, rồi `TreeMirrorService.MirrorAsync` để mirror cây HEAD và in tổng kết | Vào: repo → Ra: `0/1`; hiệu ứng: upload lên remote + mirror file dự án, có thể tạo thư mục Drive + ghi config |
+| `UpdateCommands.Update(path)` | Đối xứng với push (lệnh CLI tên là `pull`): chọn backend giống hệt, chạy `SyncProgressRunner.RunAsync("pull", …)` quanh `SyncService.PullAsync`. Chỉ kéo metadata về `.drivegit/`, không tự khôi phục file làm việc | Vào: repo → Ra: `0/1`; hiệu ứng: tải xuống `.drivegit/` |
+| `ConsoleProgress.Report(value)` | Cách hiển thị khi terminal không interactive: in một dòng `push|pull <path> (current/total)` mỗi file | Vào: `SyncProgress` → Ra: void; ghi stdout |
+| `SyncProgressRunner.RunAsync(label, operation)` | Chọn cách hiển thị: không interactive → chạy operation với `ConsoleProgress`; interactive → dựng Spectre `Progress` một task (auto-clear), chạy operation với `SpectreProgress`, đặt task về max khi xong | Vào: nhãn + hàm nhận `IProgress<SyncProgress>` → Ra: kết quả `T` của operation |
+| `SpectreProgress(task)` (ctor) | Giữ `ProgressTask` của Spectre để cập nhật thanh tiến trình | Vào: task → Ra: instance |
+| `SpectreProgress.Report(value)` | Cập nhật thanh tiến trình: `MaxValue = Total`, `Value = Current`, mô tả = `push|pull` + đường dẫn đã `Markup.Escape` | Vào: `SyncProgress` → Ra: void |
 | `RemoteCommands.Remote(path, verbose, subcommand, args)` | Quản lý remote duy nhất `origin`: không subcommand → liệt kê (`-v` in URL cho cả push/pull); `add <name> <url>`; `remove <name>`; `set-url <name> <url>`; subcommand lạ → lỗi. Mọi thao tác đọc/ghi `config.json` qua `RepositoryConfig` | Vào: repo + subcommand + args → Ra: `0/1`; hiệu ứng: ghi config khi add/remove/set-url |
 | `RemoteCommands.ListRemote(config, verbose)` (private static) | Chưa có remote → gợi ý `remote add` và trả `1`; có → in `origin` (hoặc URL canonical hai dòng push/pull khi `-v`) | Vào: config + cờ verbose → Ra: `0/1` |
 | `RemoteCommands.AddRemote(config, driveGitDir, args)` (private static) | Đòi đúng 2 args, tên phải là `origin`, remote chưa tồn tại, URL parse được → `WithRemote(...).Save` | Vào: config + thư mục + args → Ra: `0/1`; ghi config |
@@ -394,6 +426,7 @@ liệt kê lại toàn cây mỗi lần.
 | `ListAsync(ct)` | Liệt kê đệ quy toàn cây gốc bằng `DriveLister.ListRecursiveWithIdsAsync`, nạp/kết hợp cache, trả entries (hash ưu tiên từ app property, thiếu thì suy từ path) | Ra: `RemoteEntry[]` đã sắp xếp; hiệu ứng: làm đầy cache id |
 | `UploadAsync(relativePath, content, ct)` | Validate path, đảm bảo chuỗi thư mục cha tồn tại trên Drive, tìm file cùng tên đã có trong thư mục cha: có → `Files.Update`, chưa → `Files.Create` (kèm parent). Metadata gắn `drivegitHash` = SHA-256 nội dung. Upload qua media upload resumable của client, kiểm tra `Completed` mới coi là xong (ném lỗi kèm ngoại lệ upload nếu không), cuối cùng cập nhật cache file id | Hiệu ứng: tạo/cập nhật file trên Drive; ném `InvalidOperationException` khi upload không hoàn tất |
 | `DownloadAsync(relativePath, ct)` | Validate, lấy cache file id (chưa có thì liệt kê toàn cây một lần), không có id → `null`; có thì `Files.Get(...).DownloadAsync` vào `MemoryStream` rồi trả byte[] | Ra: `byte[]?` |
+| `DeleteAsync(relativePath, ct)` | Validate, lấy file id từ cache (chưa có → no-op), gọi `Files.Delete(fileId)` trên Drive rồi xoá id khỏi cache | Hiệu ứng: xoá file thật trên Drive |
 | `EnsureFileIdsAsync(ct)` (private) | Lười nạp cache: đã có map file id thì dùng ngay, chưa thì liệt kê toàn cây và `CacheListing` | Ra: dictionary path→file id (đối tượng cache nội bộ) |
 | `CacheListing(listing)` (private) | Sao chép map file id từ một lần liệt kê và gộp map folder id vào cache hiện tại (không xóa cache folder cũ) | Vào: `DriveListing` → Ra: void |
 | `EnsureFolderChainAsync(parentPath, ct)` (private) | Đi từng segment của đường dẫn cha: có trong cache → dùng; chưa → liệt kê thư mục hiện tại tìm folder cùng tên; vẫn chưa → tạo folder mới dưới thư mục hiện tại. Trả id của thư mục cha sâu nhất | Vào: đường dẫn cha (có thể rỗng → trả gốc) → Ra: folder id |
@@ -409,6 +442,21 @@ in/mở lần lượt các URL này, nên muốn đổi nội dung hướng dẫ
 chỗ tại đây (bản mới nhất còn nhắc thêm fallback thêm mình vào Test users nếu
 đăng nhập bị chặn).
 
+### 4.24 `src/DriveGit.Core/TreeMirrorService.cs` — mirror cây HEAD lên remote
+
+Sau khi `SyncService` đẩy metadata, remote vẫn chỉ là object đặt tên bằng hash.
+Service này thêm một lớp “cho người đọc”: upload chính các file của HEAD lên
+**gốc remote** với tên thật. Sổ trạng thái `path → hash` được giữ trong
+`.drivegit/mirror.json` **trên remote** (hằng số `MirrorManifestPath`), nhờ vậy
+lần push sau chỉ upload file đã đổi và xoá file đã biến mất. Đây là trạng thái
+của remote nên `SyncService` loại `mirror.json` khỏi cả hai chiều sync. Mirror
+chỉ **đọc** repo local, không sửa gì trong `.drivegit/` hay working tree.
+
+| Method | Ý nghĩa | Vào → Ra / hiệu ứng phụ |
+|---|---|---|
+| `MirrorAsync(repositoryDirectory, remote, ct)` | Đọc `HEAD` → tên nhánh, đọc ref nhánh → commit id (chưa commit lần nào → trả `0`); nạp manifest HEAD bằng `HistoryService` + `ObjectStore`; đọc mirror manifest cũ từ remote; upload mọi entry mới/đổi hash; xoá các file từng mirror mà manifest không còn; cuối cùng ghi lại `mirror.json` | Vào: repo + `IRemoteStore` → Ra: số file đã upload; hiệu ứng: ghi/xoá file trên remote, không đụng working tree |
+| `LoadMirrorManifestAsync(remote, ct)` (private static) | Đọc `.drivegit/mirror.json` từ remote và parse object `entries` (chỉ nhận value dạng chuỗi); chưa có file hoặc JSON không đúng cấu trúc → dictionary rỗng | Vào: remote → Ra: `IReadOnlyDictionary<string, string>`; chỉ đọc remote |
+
 ## 5. Bốn “điểm nghẽn” kiến trúc cần nhớ khi đọc code
 
 1. **`SnapshotService.WriteCommit` là nơi duy nhất chạm cả ba tầng dữ liệu**
@@ -418,13 +466,15 @@ chỗ tại đây (bản mới nhất còn nhắc thêm fallback thêm mình và
 2. **`index.json` là staging area**. `StagingService` ghi nó, `StatusService`
    so ba trạng thái `HEAD ↔ index ↔ working tree`, `CommitStaged` chỉ đọc nó.
    Đây là mô hình index của Git phiên bản JSON dễ đọc.
-3. **`SyncService` + `IRemoteStore` là nơi duy nhất biết “remote”**. Mọi khác
-   biệt local-folder vs Google Drive nằm sau interface; `RemoteUrl` quyết định
-   backend nào được chọn trong `push`/`pull`.
-4. **`config.json` là ranh giới máy-local**. Remote URL (`local:`, `drive:`,
-   `drive:id=`), folder id/name và local path đều nằm ở đây và bị loại trừ khi
-   sync (một so sánh chuỗi `"config.json"` trong `SyncService`). Thêm cấu hình
-   riêng của máy trong tương lai phải nhớ điểm này.
+3. **`SyncService` + `TreeMirrorService` + `IRemoteStore` là nơi duy nhất biết
+   “remote”**. Mọi khác biệt local-folder vs Google Drive nằm sau interface;
+   `RemoteUrl` quyết định backend nào được chọn trong `push`/`pull`. Sync lo
+   metadata, mirror lo bản đọc được cho người.
+4. **`config.json` là ranh giới máy-local, `mirror.json` là ranh giới remote**.
+   Remote URL (`local:`, `drive:`, `drive:id=`), folder id/name và local path
+   đều nằm ở `config.json`; `mirror.json` là sổ trạng thái mirror nằm trên
+   remote. Cả hai bị loại trừ khi sync (so sánh chuỗi trong `SyncService`).
+   Thêm cấu hình/trạng thái mới trong tương lai phải nhớ hai điểm này.
 
 ## 6. Học Git qua DriveGit: khái niệm gốc → DriveGit → cách dùng
 
@@ -450,7 +500,7 @@ sai khi đối chiếu với Git thật.
 | Lịch sử / log | `git log` duyệt DAG từ `HEAD`, hiển thị message, author, diffstat | `log` đi từ ref nhánh lần theo `Parent` — tuyến tính, mới nhất trước (`HistoryService.List`); nhận id rút gọn ≥4 ký tự như short hash của Git (`ResolveId`) | Học được cách lịch sử là một chuỗi con trỏ `parent`. Khác: chưa có đồ thị rẽ nhánh/merge base |
 | Checkout / restore | `git checkout`/`git restore` ghi file từ một commit ra working tree; có thể làm mất thay đổi chưa commit | `checkout <id-hoặc-prefix>`: xóa file không có trong snapshot, ghi lại file từ object store, dọn thư mục rỗng; không đổi `HEAD`/ref/index (`RestoreService.Restore`) | Tương đương tinh thần `git checkout <commit> -- .` cộng dọn file thừa. **Nguy hiểm như thật**: file chưa commit sẽ bị xóa |
 | Diff | So hai cây/commit, hiển thị diff nội dung theo từng dòng | `diff <from> <to>` chỉ so cấp đường dẫn: Added / Removed / Changed (khác hash) / Unchanged (`DiffService.Compare`) | Học được ý tưởng so manifest. Khác: không diff nội dung từng dòng |
-| Remote, push, pull | Remote là một repo Git khác; fetch/pull/push truyền object + ref qua giao thức Git; `clone` tạo bản sao repo mới | Remote là **một thư mục mirror của `.drivegit/`** (thư mục local hoặc một folder trên Google Drive) đứng sau `IRemoteStore`; khai báo bằng `remote add origin local:<path>` / `drive:<name>` / `drive:id=<id>` (`RemoteUrl`); `push` = push (refs ghi cuối cùng), `pull` = pull **chỉ metadata** rồi phải `checkout` riêng; chưa có `clone` — máy mới làm bằng `init` → `remote add` → `pull` → `checkout` | Học được vì sao phải ghi refs sau cùng (bên nhận không thấy ref trỏ tới object chưa có). Khác: không có giao thức Git, không truyền qua mạng theo kiểu packfile |
+| Remote, push, pull | Remote là một repo Git khác; fetch/pull/push truyền object + ref qua giao thức Git; `clone` tạo bản sao repo mới | Remote là **một thư mục mirror** (local hoặc folder Google Drive) đứng sau `IRemoteStore`: metadata nằm dưới `.drivegit/`, còn cây HEAD được mirror ở gốc bằng tên thật (`TreeMirrorService`); khai báo bằng `remote add origin local:<path>` / `drive:<name>` / `drive:id=<id>` (`RemoteUrl`); `push` = sync metadata (refs ghi cuối) + mirror HEAD, `pull` = pull **chỉ metadata** rồi phải `checkout` riêng; chưa có `clone` — máy mới làm bằng `init` → `remote add` → `pull` → `checkout` | Học được vì sao phải ghi refs sau cùng (bên nhận không thấy ref trỏ tới object chưa có), và vì sao tách “dữ liệu máy đọc” (metadata) khỏi “dữ liệu người đọc” (mirror). Khác: không có giao thức Git, không truyền qua mạng theo kiểu packfile |
 | `.gitignore` | Mẫu loại trừ file khỏi index/status để không commit file rác/nhạy cảm | **Chưa có cơ chế ignore**: `add`/`save` quét mọi file ngoài `.drivegit/` — kể cả `credentials.json` lỡ để trong repo. Vì vậy credentials bắt buộc nằm ngoài repo (`%LOCALAPPDATA%\DriveGit\`) | Hạn chế hiện tại phải biết: tuyệt đối không để secret trong working tree |
 | Merge, tag, rebase, stash… | Các thao tác thao túng đồ thị commit | Chưa có | Nằm ngoài phạm vi hiện tại; nền `parent` + ref + index đã có để mở rộng sau này |
 
@@ -467,7 +517,7 @@ drivegit commit -m "add login"      # ≈ git commit -m "..." (chỉ commit ph�
 drivegit log                       # ≈ git log --oneline
 drivegit diff <id-cu> <id-moi>      # ≈ git diff <id-cu> <id-moi> (chỉ cấp file)
 drivegit checkout <id-prefix>      # ≈ quay working tree về snapshot đó (xóa file thừa!)
-drivegit push                      # ≈ git push: upload .drivegit/ lên remote, refs sau cùng
+drivegit push                      # ≈ git push: upload .drivegit/ lên remote (refs sau cùng) + mirror cây HEAD
 
 # --- máy mới ---
 drivegit init                      # (chưa có clone)
@@ -498,8 +548,8 @@ Ba khác biệt khi học cách dùng phải thuộc lòng:
 5. `HistoryService.List` → `ResolveId` → `LoadFromDriveGitDir` — lịch sử là chuỗi `parent`, id rút gọn.
 6. `DiffService.Compare` — diff thật ra chỉ là so hai manifest.
 7. `RestoreService.Restore` (+ `ValidateEntryPath`) — checkout và rào chắn an toàn đường dẫn.
-8. `RemoteUrl.Parse`/`FromConfig` → `RemoteCommands.Remote` → `SyncService.PushAsync`/`PullAsync` + `WritePriority` — remote là URL trong config, sync ghi objects trước refs sau.
-9. `IRemoteStore` → `LocalFolderRemoteStore` → `GoogleDriveRemoteStore` — remote là một interface, không phải một giao thức.
+8. `RemoteUrl.Parse`/`FromConfig` → `RemoteCommands.Remote` → `SyncService.PushAsync`/`PullAsync` + `WritePriority` — remote là URL trong config, sync ghi objects trước refs sau, progress chạy qua `IProgress<SyncProgress>`.
+9. `TreeMirrorService.MirrorAsync` → `IRemoteStore` → `LocalFolderRemoteStore` → `GoogleDriveRemoteStore` — remote là một interface, không phải một giao thức; mirror HEAD lên remote để con người đọc được.
 
 Thực hành tự kiểm chứng nhanh: sửa một file rồi chạy `drivegit status`; `add`
 riêng một file, `status` lại để thấy nó chuyển nhóm; `commit` rồi mở
@@ -511,6 +561,6 @@ riêng một file, `status` lại để thấy nó chuyển nhóm; `commit` rồ
 
 - Lịch sử theo commit (ý tưởng đằng sau từng thay đổi): [`docs/read-the-code.md`](read-the-code.md)
 - Bản HTML tương tác của tài liệu kia: [`docs/read-the-code.html`](read-the-code.html)
-- Hướng dẫn test thủ công Phase 2 (Google setup + push/pull): [`docs/manual-test-phase2-setup.md`](manual-test-phase2-setup.md)
+- Hướng dẫn sử dụng cho người dùng cuối: [`docs/user-guide.md`](user-guide.md)
 - Kế hoạch gốc Phase 1 / Phase 2: [`docs/superpowers/plans/2026-12-05-drivegit.md`](superpowers/plans/2026-12-05-drivegit.md),
   [`docs/superpowers/plans/2026-12-06-drivegit-phase2.md`](superpowers/plans/2026-12-06-drivegit-phase2.md)

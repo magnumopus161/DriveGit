@@ -5,12 +5,12 @@ the files it added, and the library it introduced — followed by the
 architecture at HEAD. Read Section 1 top to bottom and you will have watched
 every file in `src/` being born, in the order it was born.
 
-> Scope: committed history on `main` as of 2026-12-06, last DriveGit commit
-> `82c2375`. Meta-commits about this guide itself (design spec `303c48b`, the
-> implementation plan `05af5c7`, the first guide `f76765e`, and this update's
-> own commit) are excluded from the timeline. Uncommitted work in progress, if
-> any exists when you read this in a dirty working tree, is excluded by
-> definition — check `git status`.
+> Scope: committed history on `main` as of 2026-12-06, last DriveGit feature
+> commit `bf664e9`. Meta-commits about this guide, the docs site, or agent
+> tooling (design specs, the implementation plan, rendered-docs updates,
+> `.gitignore` chores) are excluded from the timeline. Uncommitted work in
+> progress, if any exists when you read this in a dirty working tree, is
+> excluded by definition — check `git status`.
 
 **Learning goal.** Beyond shipping DriveGit, this project is also for learning
 how Git is built internally — objects, hashes, refs, `HEAD`, index/staging,
@@ -57,6 +57,14 @@ Oldest first (reading order). One row per commit on `main`.
 | 27 | `77f05d9` | 2026-12-06 | feat: add remote URL configuration model | Give the remote a Git-like URL instead of raw fields: `local:<path>`, `drive:<folder-name>`, `drive:id=<folder-id>` (`gdrive:` alias), stored in `config.json`; `remoteFolderName` joins the config. | `src/DriveGit.Core/RemoteUrl.cs`, `RepositoryConfig.cs` (`WithRemote`, `RemoteFolderName`), `RemoteUrlTests.cs`, `RepositoryConfigTests.cs` | — | `RemoteUrlTests.cs` |
 | 28 | `d90bb09` | 2026-12-06 | feat: add git-style remote command | `drivegit remote [add\|remove\|set-url\|-v]` manages the single `origin` remote; push/pull read the URL from config and honor a configured Drive folder name. | `src/DriveGit/Commands/RemoteCommands.cs`, `SyncCommands.cs`, `UpdateCommands.cs`, `Program.cs`, manual test guide | — | (covered by `RemoteUrlTests` from commit 27) |
 | 29 | `82c2375` | 2026-12-06 | docs: update manual test guide for git-style commands | **Docs-only.** Rewrite the manual checklist around the new `add`/`commit`/`status`/`remote`/`push`/`pull` names. | `docs/manual-test-phase2-setup.md` | — | — |
+| 30 | `f93624d` | 2026-12-06 | feat: show per-file sync progress | Syncing a whole metadata tree is opaque while it runs → make progress a first-class output: `SyncProgress(direction, path, current, total)` reported through `IProgress<T>`, with the transfer plan computed first so the total is known before the first byte moves. CLI side: `ConsoleProgress` prints one line per file. | `src/DriveGit.Core/SyncService.cs`, `src/DriveGit/Commands/ConsoleProgress.cs`, `SyncCommands.cs`, `UpdateCommands.cs` | `IProgress<T>` (BCL) | `SyncServiceTests.cs` |
+| 31 | `c63f1d9` | 2026-12-06 | docs: document remote management commands | **Docs-only.** The manual test guide gains steps for `remote add/remove/set-url/-v` now that the command exists. | `docs/manual-test-phase2-setup.md` | — | — |
+| 32 | `d6f511c` | 2026-12-06 | docs: make remote step re-runnable in manual test guide | **Docs-only.** The remote setup step can be re-run without erroring, so testers stop getting stuck half-way. | `docs/manual-test-phase2-setup.md` | — | — |
+| 33 | `e2350e8` | 2026-12-06 | feat: add tree mirror service for HEAD snapshots | A remote full of hashed objects is unreadable for humans → also mirror HEAD's committed files to the remote root with their real names, tracked in `.drivegit/mirror.json` so unchanged files are skipped and stale files deleted. `IRemoteStore` grows `DeleteAsync` (both backends implement it; the local one prunes empty directories). | `src/DriveGit.Core/TreeMirrorService.cs`, `src/DriveGit.Core/Remote/IRemoteStore.cs`, `LocalFolderRemoteStore.cs`, `src/DriveGit.Drive/GoogleDriveRemoteStore.cs` | Google Drive `Files.Delete` in the Drive backend | `TreeMirrorTests.cs`, `RemoteStoreTests.cs` |
+| 34 | `ac5b752` | 2026-12-06 | feat: mirror HEAD tree to remote on push | Wire the mirror into `push`: after the metadata sync, mirror HEAD and report how many project files changed. Push now leaves the remote usable as a plain folder browser. | `src/DriveGit/Commands/SyncCommands.cs` | — | (covered by `TreeMirrorTests`) |
+| 35 | `b145240` | 2026-12-06 | feat: store remote metadata under .drivegit folder | Keep the remote root clean for the mirrored project files → metadata now lives under `.drivegit/` on the remote. Pull prefers the prefixed layout but still reads legacy root-level metadata (backward compatible), and `mirror.json` joins `config.json` as remote/machine state excluded from sync. | `src/DriveGit.Core/SyncService.cs` | — | `SyncServiceTests.cs` |
+| 36 | `698751d` | 2026-12-06 | docs: turn manual test notes into end-user guide | **Docs-only.** The internal manual test checklist is rewritten as `docs/user-guide.md` for actual users (setup, remote, daily commands). | `docs/user-guide.md` (replaces `docs/manual-test-phase2-setup.md`) | — | — |
+| 37 | `bf664e9` | 2026-12-06 | feat: animate sync progress in interactive terminals | One updating progress bar reads better than scrolling lines when a human is watching → `SyncProgressRunner` picks Spectre's live `Progress` in interactive terminals (description = direction + escaped path) and keeps the plain `ConsoleProgress` lines when output is redirected. | `src/DriveGit/Commands/SyncProgressRunner.cs`, `SyncCommands.cs`, `UpdateCommands.cs` | Spectre.Console `Progress` / `ProgressTask` | (Core side covered by `SyncServiceTests`) |
 
 The same chain as a diagram:
 
@@ -90,30 +98,40 @@ flowchart TD
   c26 --> c27["27 · 77f05d9 RemoteUrl model"]
   c27 --> c28["28 · d90bb09 remote command"]
   c28 --> c29["29 · 82c2375 manual guide update (docs)"]
+  c29 --> c30["30 · f93624d per-file sync progress"]
+  c30 --> c31["31 · c63f1d9 remote docs (docs)"]
+  c31 --> c32["32 · d6f511c re-runnable remote step (docs)"]
+  c32 --> c33["33 · e2350e8 TreeMirrorService<br/>IRemoteStore.DeleteAsync"]
+  c33 --> c34["34 · ac5b752 push mirrors HEAD"]
+  c34 --> c35["35 · b145240 remote metadata under .drivegit/"]
+  c35 --> c36["36 · 698751d user guide (docs)"]
+  c36 --> c37["37 · bf664e9 animated progress bar"]
 ```
 
 Reading pattern to notice: **services before commands** (commits 6→7, 9→10→11,
 24→25), **one library per commit at most** (1, 2, 12), **tests land in the same
-commit as the code they cover** from commit 4 onward, and **the CLI vocabulary
-converges on Git's** (25, 26, 28) after an initial exploratory phase.
+commit as the code they cover** from commit 4 onward, **the CLI vocabulary
+converges on Git's** (25, 26, 28) after an initial exploratory phase, and the
+**last stretch adds cross-cutting concerns** rather than new commands: progress
+(30, 37), human-readable remote (33–35).
 
 ## 2. Architecture at HEAD
 
 ```mermaid
 flowchart TD
   user["User at terminal"] --> prog["Program.cs<br/>ConsoleAppFramework<br/>root · init · status · add · commit<br/>log · diff · checkout · push · pull<br/>remote · setup"]
-  prog --> cmds["Commands/*.cs (thin)<br/>arg mapping + exit codes<br/>Spectre.Console 0.57.2 rendering"]
+  prog --> cmds["Commands/*.cs (thin)<br/>arg mapping + exit codes<br/>Spectre.Console 0.57.2 rendering<br/>SyncProgressRunner (live progress)"]
   cmds --> core["DriveGit.Core — no NuGet packages (BCL only)"]
   core --> obj["ObjectStore<br/>SHA-256 CAS"]
   core --> staging["StagingService + RepositoryIndex<br/>staging area in index.json"]
-  core --> snap["SnapshotService (Save / CommitStaged)<br/>HistoryService · RestoreService · DiffService<br/>StatusService · SyncService<br/>RepositoryConfig · RemoteUrl"]
-  core --> remote["IRemoteStore<br/>List / Upload / Download"]
+  core --> snap["SnapshotService (Save / CommitStaged)<br/>HistoryService · RestoreService · DiffService<br/>StatusService · SyncService · TreeMirrorService<br/>RepositoryConfig · RemoteUrl"]
+  core --> remote["IRemoteStore<br/>List / Upload / Download / Delete"]
   snap --> store[(".drivegit/<br/>objects · commits · refs · index.json<br/>HEAD · config.json")]
   obj --> store
   staging --> store
   remote --> local["LocalFolderRemoteStore<br/>(Core — tests + local remotes)"]
   remote --> gdrive["GoogleDriveRemoteStore + DriveLister<br/>+ GoogleAuthService (OAuth)<br/>DriveGit.Drive — Google.Apis.Drive.v3 1.78.0.4327"]
-  gdrive --> drive[("Google Drive folder<br/>mirrors .drivegit layout")]
+  gdrive --> drive[("Google Drive folder<br/>.drivegit/ metadata + HEAD files mirrored at root")]
   tests["DriveGit.Tests<br/>xUnit + CsCheck property tests"] --> core
   tests --> gdrive
 ```
@@ -129,16 +147,21 @@ What the diagram is really saying — four rules the commits enforce:
    `DriveGit.Drive` project (commit 12) and Core never references it; the CLI
    project is the only place the layers meet.
 3. **`IRemoteStore` is the Phase 2 seam, and `RemoteUrl` picks the backend.**
-   `SyncService` (commit 10) speaks only List/Upload/Download.
+   `SyncService` (commit 10) speaks only List/Upload/Download/Delete.
    `LocalFolderRemoteStore` makes it testable offline; `GoogleDriveRemoteStore`
    (commit 14) is a drop-in second implementation. `config.json` stores a
    remote URL (`local:`, `drive:`, `drive:id=`) via `RemoteUrl`/`RepositoryConfig`
-   (commits 27–28), and `push`/`pull` choose the backend from it.
+   (commits 27–28), and `push`/`pull` choose the backend from it. Since commit
+   33 `TreeMirrorService` also uses the same interface to mirror HEAD's files
+   to the remote root.
 4. **Storage is DriveGit's own format, with a real staging area.** `.drivegit/`
    holds content-addressed `objects/`, `commits/` manifests, `refs/`, and
    `index.json` = `{ branch, head, staged }` (commit 24) — never a raw `.git`
    folder, and working-tree files only reach Drive as objects via
-   `add`+`commit` → `push`. Machine-local `config.json` is excluded from sync.
+   `add`+`commit` → `push`. On the remote, metadata lives under `.drivegit/`
+   (commit 35) while HEAD's files are mirrored at the root for humans (commit
+   34). Machine/remote-local state (`config.json`, `mirror.json`) is excluded
+   from sync.
 
 ## 3. Reference
 
@@ -168,8 +191,8 @@ What the diagram is really saying — four rules the commits enforce:
 | `log` | `src/DriveGit/Commands/HistoryCommands.cs` | HistoryService | Reads `commits/` + refs |
 | `diff` | `src/DriveGit/Commands/DiffCommands.cs` | DiffService | Reads two commit manifests |
 | `checkout` | `src/DriveGit/Commands/RestoreCommands.cs` | RestoreService (+ ObjectStore, HistoryService) | Reads objects; writes/deletes working-tree files |
-| `push` | `src/DriveGit/Commands/SyncCommands.cs` | SyncService over `IRemoteStore` (chosen via `RemoteUrl`: `LocalFolderRemoteStore` or `GoogleDriveRemoteStore`) | Uploads `.drivegit/` (excluding `config.json`); refs last |
-| `pull` | `src/DriveGit/Commands/UpdateCommands.cs` | SyncService over `IRemoteStore` | Downloads missing/changed `.drivegit/` metadata only; working tree untouched — run `checkout` after |
+| `push` | `src/DriveGit/Commands/SyncCommands.cs` | SyncService + TreeMirrorService over `IRemoteStore` (chosen via `RemoteUrl`); progress via `SyncProgressRunner` | Uploads `.drivegit/` metadata (excluding `config.json`, `mirror.json`); mirrors HEAD files at the remote root; refs last |
+| `pull` | `src/DriveGit/Commands/UpdateCommands.cs` | SyncService over `IRemoteStore`; progress via `SyncProgressRunner` | Downloads missing/changed `.drivegit/` metadata only (legacy root layout still read); working tree untouched — run `checkout` after |
 | `remote` | `src/DriveGit/Commands/RemoteCommands.cs` | RepositoryConfig + RemoteUrl | Reads/writes `config.json` (`add`, `remove`, `set-url`, list) |
 | `setup` | `src/DriveGit/Commands/SetupCommands.cs` | GoogleAuthService + SetupGuide (Drive) | Writes `credentials.json` under `%LOCALAPPDATA%\DriveGit\` (outside the repo) |
 
@@ -183,7 +206,8 @@ Follow the timeline, then read in this order at HEAD: `src/DriveGit/Program.cs`
 only, three-state comparison) → `Commands/AddCommands.cs` → `Core/StagingService.cs`
 → `Core/RepositoryIndex.cs` → `Core/SnapshotService.cs` (`CommitStaged` →
 `WriteCommit`) → `Core/StatusService.cs` → `Core/ObjectStore.cs` →
-`Core/Remote/IRemoteStore.cs` → `Core/SyncService.cs` → `Core/RemoteUrl.cs` →
+`Core/Remote/IRemoteStore.cs` → `Core/SyncService.cs` → `Core/TreeMirrorService.cs`
+→ `Commands/SyncProgressRunner.cs` → `Core/RemoteUrl.cs` →
 `src/DriveGit.Drive/GoogleDriveRemoteStore.cs`. Each test file in
 `tests/DriveGit.Tests/` is named after the commit that introduced its subject —
 the fastest way to re-derive "why" for any Core class.
