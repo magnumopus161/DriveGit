@@ -10,3 +10,6 @@ token.yaml
 
 # Local DriveGit test repositories
 .drivegit/
+
+# Agent session state
+.omo/
