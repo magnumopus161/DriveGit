@@ -1,0 +1,12 @@
+# .NET build output
+bin/
+obj/
+.vs/
+*.user
+
+# Google Drive secrets - never commit
+credentials.json
+token.yaml
+
+# Local DriveGit test repositories
+.drivegit/
