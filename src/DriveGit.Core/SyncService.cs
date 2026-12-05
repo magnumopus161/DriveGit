@@ -25,6 +25,7 @@ public sealed record SyncProgress(SyncDirection Direction, string RelativePath, 
 /// </summary>
 public sealed class SyncService
 {
+    private const string RemoteMetadataPrefix = ".drivegit/";
     private readonly IRemoteStore _remote;
 
     public SyncService(IRemoteStore remote)
@@ -48,7 +49,8 @@ public sealed class SyncService
         foreach (var (relativePath, fullPath) in EnumerateDriveGitFiles(driveGitDir))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (remoteByPath.ContainsKey(relativePath))
+            var remotePath = RemoteMetadataPrefix + relativePath;
+            if (remoteByPath.ContainsKey(remotePath))
             {
                 if (IsImmutable(relativePath))
                 {
@@ -56,7 +58,7 @@ public sealed class SyncService
                     continue;
                 }
 
-                var remoteContent = await _remote.DownloadAsync(relativePath, cancellationToken);
+                var remoteContent = await _remote.DownloadAsync(remotePath, cancellationToken);
                 if (remoteContent is not null && remoteContent.SequenceEqual(File.ReadAllBytes(fullPath)))
                 {
                     skipped++;
@@ -75,7 +77,7 @@ public sealed class SyncService
             var fullPath = Path.Combine(
                 driveGitDir,
                 relativePath.Replace('/', Path.DirectorySeparatorChar));
-            await _remote.UploadAsync(relativePath, File.ReadAllBytes(fullPath), cancellationToken);
+            await _remote.UploadAsync(RemoteMetadataPrefix + relativePath, File.ReadAllBytes(fullPath), cancellationToken);
             uploaded.Add(relativePath);
             progress?.Report(new SyncProgress(SyncDirection.Push, relativePath, i + 1, toUpload.Count));
         }
@@ -94,13 +96,13 @@ public sealed class SyncService
         Directory.CreateDirectory(Path.Combine(driveGitDir, "commits"));
         Directory.CreateDirectory(Path.Combine(driveGitDir, "refs", "branches"));
 
-        var remoteEntries = (await _remote.ListAsync(cancellationToken))
+        var remoteEntries = SelectMetadataEntries(await _remote.ListAsync(cancellationToken))
             .Where(e => e.RelativePath != "config.json" && e.RelativePath != "mirror.json")
             .OrderBy(e => WritePriority(e.RelativePath))
             .ThenBy(e => e.RelativePath, StringComparer.Ordinal)
             .ToList();
 
-        var plan = new List<(string RelativePath, byte[]? Content)>();
+        var plan = new List<(string RemotePath, string RelativePath, byte[]? Content)>();
         var skipped = 0;
         foreach (var entry in remoteEntries)
         {
@@ -116,26 +118,26 @@ public sealed class SyncService
                     continue;
                 }
 
-                var remoteContent = await _remote.DownloadAsync(entry.RelativePath, cancellationToken);
+                var remoteContent = await _remote.DownloadAsync(entry.RemotePath, cancellationToken);
                 if (remoteContent is null || remoteContent.SequenceEqual(File.ReadAllBytes(localPath)))
                 {
                     skipped++;
                     continue;
                 }
 
-                plan.Add((entry.RelativePath, remoteContent));
+                plan.Add((entry.RemotePath, entry.RelativePath, remoteContent));
                 continue;
             }
 
-            plan.Add((entry.RelativePath, null));
+            plan.Add((entry.RemotePath, entry.RelativePath, null));
         }
 
         var downloaded = new List<string>();
         for (var i = 0; i < plan.Count; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var (relativePath, content) = plan[i];
-            content ??= await _remote.DownloadAsync(relativePath, cancellationToken);
+            var (remotePath, relativePath, content) = plan[i];
+            content ??= await _remote.DownloadAsync(remotePath, cancellationToken);
             if (content is null)
             {
                 continue;
@@ -152,6 +154,38 @@ public sealed class SyncService
 
         return new SyncResult([], downloaded, skipped);
     }
+
+    /// <summary>
+    /// Metadata entries as (remote path, repository-relative path). Prefers the
+    /// <c>.drivegit/</c> layout and falls back to the legacy root layout when no
+    /// prefixed metadata exists yet.
+    /// </summary>
+    private static IReadOnlyList<(string RemotePath, string RelativePath)> SelectMetadataEntries(
+        IReadOnlyList<RemoteEntry> remoteEntries)
+    {
+        var prefixed = remoteEntries
+            .Where(e => e.RelativePath.StartsWith(RemoteMetadataPrefix, StringComparison.Ordinal))
+            .Select(e => (
+                RemotePath: e.RelativePath,
+                RelativePath: e.RelativePath[RemoteMetadataPrefix.Length..]))
+            .ToList();
+        if (prefixed.Count > 0)
+        {
+            return prefixed;
+        }
+
+        return remoteEntries
+            .Where(e => IsLegacyMetadataPath(e.RelativePath))
+            .Select(e => (RemotePath: e.RelativePath, RelativePath: e.RelativePath))
+            .ToList();
+    }
+
+    private static bool IsLegacyMetadataPath(string relativePath) =>
+        relativePath == "HEAD"
+        || relativePath == "index.json"
+        || relativePath.StartsWith("objects/", StringComparison.Ordinal)
+        || relativePath.StartsWith("commits/", StringComparison.Ordinal)
+        || relativePath.StartsWith("refs/", StringComparison.Ordinal);
 
     private static List<(string RelativePath, string FullPath)> EnumerateDriveGitFiles(string driveGitDir)
     {

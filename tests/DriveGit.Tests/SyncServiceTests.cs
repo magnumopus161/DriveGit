@@ -98,6 +98,68 @@ public class SyncServiceTests
     }
 
     [Fact]
+    public async Task Push_WritesAllMetadataUnderDriveGitFolder()
+    {
+        var root = CreateRepository();
+        var remoteRoot = CreateTempRoot();
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "a.txt"), "hello");
+            new SnapshotService(CreateStore(root)).Save(root, "first");
+            var remote = new LocalFolderRemoteStore(remoteRoot);
+
+            await new SyncService(remote).PushAsync(root);
+
+            var paths = (await remote.ListAsync()).Select(e => e.RelativePath).ToList();
+            Assert.NotEmpty(paths);
+            Assert.All(paths, p => Assert.StartsWith(".drivegit/", p));
+            Assert.Contains(".drivegit/refs/branches/main", paths);
+            Assert.Contains(".drivegit/index.json", paths);
+        }
+        finally
+        {
+            DeleteIfExists(root);
+            DeleteIfExists(remoteRoot);
+        }
+    }
+
+    [Fact]
+    public async Task Pull_SupportsLegacyRootLayout()
+    {
+        var rootA = CreateRepository();
+        var rootB = CreateRepository();
+        var remoteRoot = CreateTempRoot();
+        try
+        {
+            File.WriteAllText(Path.Combine(rootA, "a.txt"), "hello");
+            var saved = new SnapshotService(CreateStore(rootA)).Save(rootA, "first");
+
+            foreach (var file in Directory.EnumerateFiles(Path.Combine(rootA, ".drivegit"), "*", SearchOption.AllDirectories))
+            {
+                var relative = Path.GetRelativePath(Path.Combine(rootA, ".drivegit"), file);
+                if (relative == "config.json")
+                {
+                    continue;
+                }
+
+                var destination = Path.Combine(remoteRoot, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                File.Copy(file, destination, overwrite: true);
+            }
+
+            await new SyncService(new LocalFolderRemoteStore(remoteRoot)).PullAsync(rootB);
+
+            Assert.Equal(saved.Id, new HistoryService().List(rootB).Single().Id);
+        }
+        finally
+        {
+            DeleteIfExists(rootA);
+            DeleteIfExists(rootB);
+            DeleteIfExists(remoteRoot);
+        }
+    }
+
+    [Fact]
     public void PushPull_PropertyRoundTripsArbitraryContentToSecondMachine()
     {
         var rootA = CreateRepository();
