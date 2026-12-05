@@ -1,0 +1,13 @@
+/* Dark theme (Starlight default). */
+:root {
+  --sl-color-accent-low: #10233f;
+  --sl-color-accent: #2f6fed;
+  --sl-color-accent-high: #b9ccff;
+}
+
+/* Light theme. */
+:root[data-theme='light'] {
+  --sl-color-accent-low: #c5d6ff;
+  --sl-color-accent: #1f4fd8;
+  --sl-color-accent-high: #0f2456;
+}

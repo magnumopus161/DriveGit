@@ -10,6 +10,10 @@ export default defineConfig({
     starlight({
       title: 'DriveGit',
       description: 'Version control without the Git headache.',
+      social: [
+        { icon: 'github', label: 'GitHub', href: 'https://github.com/magnumopus161/DriveGit' },
+      ],
+      customCss: ['./src/styles/custom.css'],
     }),
     mdx(),
   ],
