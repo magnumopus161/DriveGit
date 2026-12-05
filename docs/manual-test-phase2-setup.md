@@ -171,6 +171,33 @@ Get-Content -LiteralPath "$b\sub\notes.txt" -Raw
 Expected: `Restored snapshot ... (2 files)`, then `hello drive` and
 `first snapshot`.
 
+## Managing the remote
+
+The remote is a single entry named `origin`:
+
+```powershell
+& $dg remote --path $b              # list: origin
+& $dg remote --path $b -v           # origin  drive:... (push) / (pull)
+
+# Point an existing repo at a different remote folder:
+& $dg remote --path $b set-url origin drive:<other-folder-name>
+
+# Remove the remote (e.g. to reconnect from scratch):
+& $dg remote --path $b remove origin
+& $dg remote --path $b              # "No remote configured ...", exit 1
+
+# Re-add it:
+& $dg remote --path $b add origin drive:<folder-name>
+```
+
+Notes:
+
+- `add` fails if `origin` already exists (exit 1) — use `set-url` to change it.
+- `remove`/`set-url` fail if no remote exists (exit 1) — use `add` first.
+- Only `origin` is supported in the alpha; other names are rejected.
+- The subcommands appear under `drivegit remote --help` as positional
+  arguments, not as separate top-level commands.
+
 ## Troubleshooting
 
 | Symptom | Meaning / fix |
