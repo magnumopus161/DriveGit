@@ -1,4 +1,7 @@
-# Read the Code: DriveGit
+---
+title: Read the Code
+description: How DriveGit was built, commit by commit, with the architecture at HEAD.
+---
 
 How this codebase was built, commit by commit — the idea behind each commit,
 the files it added, and the library it introduced — followed by the
@@ -17,7 +20,7 @@ how Git is built internally — objects, hashes, refs, `HEAD`, index/staging,
 history, remotes — by reimplementing a deliberately simplified version you can
 read end to end, and for learning how to use Git through the matching commands
 (`add`, `commit`, `status`, `log`, `diff`, `checkout`, `push`, `pull`,
-`remote`). [`docs/architecture.md`](architecture.md) maps every Git concept to
+`remote`). [`Architecture`](../architecture/) maps every Git concept to
 its DriveGit counterpart (including where DriveGit intentionally differs) and
 walks the daily command workflow; read the code in the order given there to
 follow the lesson.

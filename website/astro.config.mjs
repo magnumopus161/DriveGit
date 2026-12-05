@@ -14,6 +14,11 @@ export default defineConfig({
         { icon: 'github', label: 'GitHub', href: 'https://github.com/magnumopus161/DriveGit' },
       ],
       customCss: ['./src/styles/custom.css'],
+      sidebar: [
+        { label: 'User Guide', slug: 'guide' },
+        { label: 'Architecture', slug: 'architecture' },
+        { label: 'Read the Code', slug: 'read-the-code' },
+      ],
     }),
     mdx(),
   ],

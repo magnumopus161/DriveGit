@@ -1,11 +1,14 @@
-# Kiến trúc DriveGit & giải thích từng method
+---
+title: Kiến trúc DriveGit
+description: Kiến trúc tổng quan và giải thích từng method trong codebase DriveGit.
+---
 
 Tài liệu này trả lời hai câu hỏi: **code được tổ chức như thế nào** và
 **từng method làm gì**. Phạm vi là toàn bộ code tự viết trong `src/`
 (ba project `DriveGit`, `DriveGit.Core`, `DriveGit.Drive`) tính đến commit
 `bf664e9`. Method trong `tests/` và code sinh tự động trong `obj/` không thuộc
 phạm vi. Lịch sử “commit nào sinh ra file nào” nằm ở
-[`docs/read-the-code.md`](read-the-code.md); file này tập trung vào kiến trúc
+[`Read the Code`](../read-the-code/); file này tập trung vào kiến trúc
 hiện tại và ý nghĩa từng method.
 
 **Mục tiêu học tập (bên cạnh mục tiêu làm ra sản phẩm):** project này còn là
@@ -559,8 +562,7 @@ riêng một file, `status` lại để thấy nó chuyển nhóm; `commit` rồ
 
 ## 7. Liên quan
 
-- Lịch sử theo commit (ý tưởng đằng sau từng thay đổi): [`docs/read-the-code.md`](read-the-code.md)
-- Bản HTML tương tác của tài liệu kia: [`docs/read-the-code.html`](read-the-code.html)
-- Hướng dẫn sử dụng cho người dùng cuối: [`docs/user-guide.md`](user-guide.md)
-- Kế hoạch gốc Phase 1 / Phase 2: [`docs/superpowers/plans/2026-12-05-drivegit.md`](superpowers/plans/2026-12-05-drivegit.md),
-  [`docs/superpowers/plans/2026-12-06-drivegit-phase2.md`](superpowers/plans/2026-12-06-drivegit-phase2.md)
+- Lịch sử theo commit (ý tưởng đằng sau từng thay đổi): [`Read the Code`](../read-the-code/)
+- Hướng dẫn sử dụng cho người dùng cuối: [`User Guide`](../guide/)
+- Kế hoạch gốc Phase 1 / Phase 2: [2026-12-05-drivegit.md](https://github.com/magnumopus161/DriveGit/blob/main/docs/superpowers/plans/2026-12-05-drivegit.md),
+  [2026-12-06-drivegit-phase2.md](https://github.com/magnumopus161/DriveGit/blob/main/docs/superpowers/plans/2026-12-06-drivegit-phase2.md)
