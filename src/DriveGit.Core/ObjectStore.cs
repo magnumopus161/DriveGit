@@ -54,7 +54,7 @@ public sealed class ObjectStore
         return Path.Combine(_objectsDirectory, normalized[..2], normalized[2..]);
     }
 
-    private static string NormalizeHash(string hash)
+    internal static string NormalizeHash(string hash)
     {
         ArgumentNullException.ThrowIfNull(hash);
         var normalized = hash.Trim().ToLowerInvariant();

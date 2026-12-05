@@ -67,7 +67,7 @@ public sealed class SnapshotService
         return manifest;
     }
 
-    private static IEnumerable<(string RelativePath, string FullPath)> EnumerateWorkingFiles(string root)
+    internal static IEnumerable<(string RelativePath, string FullPath)> EnumerateWorkingFiles(string root)
     {
         var files = new List<(string RelativePath, string FullPath)>();
         foreach (var fullPath in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
