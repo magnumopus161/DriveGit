@@ -130,7 +130,7 @@ List implementation: breadth-first traversal from the root folder, paginating ev
   - Service: `new DriveService(new BaseClientService.Initializer { HttpClientInitializer = credential, ApplicationName = "DriveGit" })`.
 
 - [ ] **Step 1: Implement** path resolution (pure, tested) + authorization flow.
-- [ ] **Step 2: Manual check** — first call opens the browser consent flow once; second call reuses the cached token without a browser.
+- [ ] **Step 2: Manual check** — `drivegit setup` prints the steps below with clickable Console links and creates the credentials folder; first `sync` call opens the browser consent flow once; second call reuses the cached token without a browser.
 - [ ] **Step 3: Green + slopwatch. Commit** — `feat: add Google desktop OAuth service`
 
 ### Task 2b-3: Drive upload/download + CLI Google remote wiring

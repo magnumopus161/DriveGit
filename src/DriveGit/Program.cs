@@ -11,4 +11,5 @@ app.Add("restore", RestoreCommands.Restore);
 app.Add("diff", DiffCommands.Diff);
 app.Add("sync", SyncCommands.Sync);
 app.Add("update", UpdateCommands.Update);
+app.Add("setup", SetupCommands.Setup);
 await app.RunAsync(args);

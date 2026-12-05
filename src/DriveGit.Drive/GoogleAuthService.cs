@@ -39,9 +39,7 @@ public sealed class GoogleAuthService
         if (!File.Exists(CredentialsPath))
         {
             throw new InvalidOperationException(
-                $"Google credentials not found at '{CredentialsPath}'. Create a Google Cloud project, "
-                + "enable the Drive API, create Desktop-app OAuth credentials, and download them there "
-                + "(or set DRIVEGIT_CREDENTIALS to their path).");
+                $"Google credentials not found at '{CredentialsPath}'. Run 'drivegit setup' for step-by-step instructions.");
         }
 
         Directory.CreateDirectory(TokenStoreFolder);
