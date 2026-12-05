@@ -40,6 +40,31 @@ public sealed class HistoryService
         return result;
     }
 
+    /// <summary>Resolve a full snapshot id or a unique hex prefix (minimum 4 characters) to a full id.</summary>
+    public string ResolveId(string repositoryDirectory, string idPrefix)
+    {
+        ArgumentNullException.ThrowIfNull(repositoryDirectory);
+        ArgumentNullException.ThrowIfNull(idPrefix);
+        var normalized = idPrefix.Trim().ToLowerInvariant();
+        if (normalized.Length < 4 || !normalized.All(char.IsAsciiHexDigit))
+        {
+            throw new ArgumentException("Snapshot id prefix must be at least 4 hexadecimal characters.", nameof(idPrefix));
+        }
+
+        var root = Path.GetFullPath(repositoryDirectory);
+        var commitsDir = Path.Combine(root, ".drivegit", "commits");
+        var candidates = Directory.EnumerateFiles(commitsDir, normalized + "*.json")
+            .Select(p => Path.GetFileNameWithoutExtension(p))
+            .Where(id => id.StartsWith(normalized, StringComparison.Ordinal))
+            .ToList();
+        return candidates.Count switch
+        {
+            1 => candidates[0],
+            0 => throw new InvalidOperationException($"No snapshot matches '{normalized}'."),
+            _ => throw new InvalidOperationException($"Ambiguous snapshot prefix '{normalized}' matches {candidates.Count} snapshots."),
+        };
+    }
+
     public CommitManifest Load(string repositoryDirectory, string commitId)
     {
         ArgumentNullException.ThrowIfNull(repositoryDirectory);

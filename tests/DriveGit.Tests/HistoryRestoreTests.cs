@@ -136,6 +136,73 @@ public class HistoryRestoreTests
         }
     }
 
+    [Fact]
+    public void ResolveId_UniquePrefixResolves()
+    {
+        var root = CreateRepository();
+        try
+        {
+            var idA = "aaaa" + new string('b', 60);
+            var idB = "aaaa" + new string('c', 60);
+            WriteFakeManifest(root, idA, "parent");
+            WriteFakeManifest(root, idB, "parent");
+
+            Assert.Equal(idA, new HistoryService().ResolveId(root, "aaaab"));
+            Assert.Equal(idB, new HistoryService().ResolveId(root, idB));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ResolveId_AmbiguousPrefixThrows()
+    {
+        var root = CreateRepository();
+        try
+        {
+            WriteFakeManifest(root, "aaaa" + new string('b', 60), "parent");
+            WriteFakeManifest(root, "aaaa" + new string('c', 60), "parent");
+
+            Assert.Throws<InvalidOperationException>(() => new HistoryService().ResolveId(root, "aaaa"));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ResolveId_UnknownPrefixThrows()
+    {
+        var root = CreateRepository();
+        try
+        {
+            WriteFakeManifest(root, "aaaa" + new string('b', 60), "parent");
+
+            Assert.Throws<InvalidOperationException>(() => new HistoryService().ResolveId(root, "ffffffff"));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ResolveId_TooShortPrefixThrows()
+    {
+        var root = CreateRepository();
+        try
+        {
+            Assert.Throws<ArgumentException>(() => new HistoryService().ResolveId(root, "abc"));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static void WriteFakeManifest(string root, string id, string parent)
     {
         var json = "{\"id\":\"" + id + "\",\"parent\":\"" + parent
