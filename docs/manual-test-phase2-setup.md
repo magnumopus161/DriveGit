@@ -81,19 +81,7 @@ Get-ChildItem -LiteralPath "$env:USERPROFILE\Downloads" -Filter "client_secret*.
 & $dg setup --credentials-file "<full-path-to-the-downloaded-json>"
 ```
 
-Optional: configure the remote explicitly before the first push instead of
-letting DriveGit create a folder named after the repository folder:
-
-```powershell
-& $dg remote add origin drive:<folder-name>
-& $dg remote -v
-```
-
-Expected: `remote -v` shows `origin  drive:<folder-name> (push)` and
-`(pull)`. Use `local:<path>` instead of `drive:<folder-name>` for a
-local-folder remote (development/testing).
-
-## Part 3: first sync (OAuth consent happens here)
+## Part 3: first push (OAuth consent happens here)
 
 ```powershell
 $a = "C:\Users\nguye\Desktop\DriveGit-Phase2-Test-A"
@@ -102,13 +90,26 @@ Set-Content -LiteralPath "$a\hello.txt" -Value "hello drive" -NoNewline
 Set-Content -LiteralPath "$a\sub\notes.txt" -Value "first snapshot" -NoNewline
 
 & $dg init --path $a
+& $dg status --path $a
 & $dg add --path $a .
+& $dg status --path $a
 & $dg commit -m "first snapshot" --path $a
+& $dg status --path $a
+
+# Optional: choose the remote folder name explicitly. Without this, push
+# creates a folder named after the repository folder (<repo>.drivegit).
+& $dg remote --path $a add origin drive:<folder-name>
+& $dg remote --path $a -v
+
 & $dg push --path $a
 Write-Output "Exit code: $LASTEXITCODE"
 ```
 
-Expected on first sync: your browser opens the Google sign-in/consent
+Expected along the way: the first `status` lists both files as untracked,
+the second shows them under **Changes to be committed**, and the third
+prints `Nothing to commit, working tree clean`.
+
+Expected on first push: your browser opens the Google sign-in/consent
 screen. Sign in with the same Google account and click **Allow**. (A
 "not verified" style warning may appear while your app is in Testing —
 that is expected for your own unpublished app.) Then:
@@ -125,11 +126,12 @@ Get-Content -LiteralPath "$a\.drivegit\config.json"
 ```
 
 Expected: JSON now contains a `remoteFolderId` value. In
-<https://drive.google.com>, open the folder named like the test folder
-with a `.drivegit` suffix and confirm `objects/`, `commits/`, `refs/`
+<https://drive.google.com>, open the folder you configured above (or the
+default `<repo-folder>.drivegit` folder when you skipped the optional
+step) and confirm `objects/`, `commits/`, `refs/`
 and `index.json` are visible.
 
-Second sync must be a no-op:
+Second push must be a no-op:
 
 ```powershell
 & $dg push --path $a
@@ -137,18 +139,24 @@ Second sync must be a no-op:
 
 Expected: `Synced to remote: 0 uploaded, N skipped`.
 
-## Part 4: fresh clone — update, history, restore
+## Part 4: fresh clone — remote, pull, log, checkout
 
 ```powershell
 $b = "C:\Users\nguye\Desktop\DriveGit-Phase2-Test-B"
 & $dg init --path $b
+& $dg remote --path $b add origin drive:<same-folder-name-as-Part-3>
+& $dg remote --path $b -v
 & $dg pull --path $b
 Test-Path -LiteralPath "$b\hello.txt"
 & $dg log --path $b
 ```
 
-Expected: update downloads metadata only, so `hello.txt` does **not**
-exist yet (`False`), and history shows the `first snapshot` commit.
+Expected: pull downloads metadata only, so `hello.txt` does **not**
+exist yet (`False`), and log shows the `first snapshot` commit. If you
+skipped the optional remote step in Part 3, `<same-folder-name-as-Part-3>`
+is `DriveGit-Phase2-Test-A.drivegit` (the default folder name from the
+source repo folder); or copy the `remoteFolderId` value from
+`$a\.drivegit\config.json` and use `drive:id=<that-id>` instead.
 
 Now restore it and verify the working tree:
 
@@ -170,7 +178,8 @@ Expected: `Restored snapshot ... (2 files)`, then `hello drive` and
 | `setup --open` installs immediately without opening pages | A previous download in Downloads was auto-detected — expected; see Part 0 to exercise the wizard |
 | Browser does not open | Copy the printed link manually; the steps work in any browser |
 | Consent says the app/user is blocked | Add your email under Google Auth Platform -> Audience -> Test users |
-| `redirect_uri_mismatch` during sync sign-in | The OAuth client was not created as **Desktop app**; create a new one as Desktop app and reinstall it with `drivegit setup --credentials-file <path>` |
+| `redirect_uri_mismatch` during push sign-in | The OAuth client was not created as **Desktop app**; create a new one as Desktop app and reinstall it with `drivegit setup --credentials-file <path>` |
+| Pull on the second machine finds nothing | The second repo is not configured with the same remote: run `drivegit remote add origin drive:<same-folder-name>` (or `drive:id=<id from the first repo's config>`) there first, then pull again |
 | Downloaded file not detected | Check the name matches `client_secret*.json` in Downloads, or pass `--credentials-file` explicitly |
 | Asked to sign in again after about a week | Expected while the app is in Testing (7-day refresh-token limit); just run `drivegit push` and consent again, or publish the app in Google Auth Platform later |
 
