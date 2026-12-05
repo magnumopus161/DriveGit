@@ -98,7 +98,10 @@ Set-Content -LiteralPath "$a\sub\notes.txt" -Value "first snapshot" -NoNewline
 
 # Optional: choose the remote folder name explicitly. Without this, push
 # creates a folder named after the repository folder (<repo>.drivegit).
+# Re-runnable: add fails if origin already exists (e.g. from an earlier
+# push), so fall back to set-url.
 & $dg remote --path $a add origin drive:<folder-name>
+if ($LASTEXITCODE -ne 0) { & $dg remote --path $a set-url origin drive:<folder-name> }
 & $dg remote --path $a -v
 
 & $dg push --path $a
@@ -207,6 +210,7 @@ Notes:
 | Consent says the app/user is blocked | Add your email under Google Auth Platform -> Audience -> Test users |
 | `redirect_uri_mismatch` during push sign-in | The OAuth client was not created as **Desktop app**; create a new one as Desktop app and reinstall it with `drivegit setup --credentials-file <path>` |
 | Pull on the second machine finds nothing | The second repo is not configured with the same remote: run `drivegit remote add origin drive:<same-folder-name>` (or `drive:id=<id from the first repo's config>`) there first, then pull again |
+| `Remote 'origin' already exists` on `remote add` | An earlier push already created `origin` in this repo's config. Use `drivegit remote set-url origin <url>` instead, or `drivegit remote remove origin` and add again |
 | Downloaded file not detected | Check the name matches `client_secret*.json` in Downloads, or pass `--credentials-file` explicitly |
 | Asked to sign in again after about a week | Expected while the app is in Testing (7-day refresh-token limit); just run `drivegit push` and consent again, or publish the app in Google Auth Platform later |
 
