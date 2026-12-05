@@ -48,7 +48,9 @@ public static class SyncCommands
             }
 
             var result = await new SyncService(remote).PushAsync(root, new ConsoleProgress(), cancellationToken);
-            AnsiConsole.MarkupLine($"[green]Synced to remote: {result.Uploaded.Count} uploaded, {result.Skipped} skipped[/]");
+            var mirrored = await new TreeMirrorService().MirrorAsync(root, remote, cancellationToken);
+            AnsiConsole.MarkupLine(
+                $"[green]Synced to remote: {result.Uploaded.Count} uploaded, {result.Skipped} skipped; {mirrored} project files mirrored[/]");
             return 0;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or Google.GoogleApiException)
