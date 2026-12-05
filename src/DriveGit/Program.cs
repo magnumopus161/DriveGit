@@ -13,5 +13,6 @@ app.Add("diff", DiffCommands.Diff);
 app.Add("checkout", RestoreCommands.Restore);
 app.Add("push", SyncCommands.Sync);
 app.Add("pull", UpdateCommands.Update);
+app.Add("remote", RemoteCommands.Remote);
 app.Add("setup", SetupCommands.Setup);
 await app.RunAsync(args);

@@ -32,8 +32,10 @@ public static class UpdateCommands
                 var folderId = config.RemoteFolderId;
                 if (string.IsNullOrWhiteSpace(folderId))
                 {
-                    var folderName = Path.GetFileName(
-                        root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                    var folderName = !string.IsNullOrWhiteSpace(config.RemoteFolderName)
+                        ? config.RemoteFolderName
+                        : Path.GetFileName(
+                            root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
                     folderId = await DriveRemoteFolder.EnsureRepositoryFolderAsync(
                         service,
                         string.IsNullOrWhiteSpace(folderName) ? "DriveGit" : folderName,

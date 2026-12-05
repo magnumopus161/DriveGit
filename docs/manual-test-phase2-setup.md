@@ -81,6 +81,18 @@ Get-ChildItem -LiteralPath "$env:USERPROFILE\Downloads" -Filter "client_secret*.
 & $dg setup --credentials-file "<full-path-to-the-downloaded-json>"
 ```
 
+Optional: configure the remote explicitly before the first push instead of
+letting DriveGit create a folder named after the repository folder:
+
+```powershell
+& $dg remote add origin drive:<folder-name>
+& $dg remote -v
+```
+
+Expected: `remote -v` shows `origin  drive:<folder-name> (push)` and
+`(pull)`. Use `local:<path>` instead of `drive:<folder-name>` for a
+local-folder remote (development/testing).
+
 ## Part 3: first sync (OAuth consent happens here)
 
 ```powershell
