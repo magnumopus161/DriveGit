@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Google.Apis.Auth.OAuth2;
 using Google.Apis.Drive.v3;
 using Google.Apis.Services;
@@ -33,6 +34,48 @@ public sealed class GoogleAuthService
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "DriveGit",
         "token-store");
+
+    /// <summary>Validate a downloaded Google OAuth JSON file and copy it to <see cref="CredentialsPath"/>.</summary>
+    public void InstallCredentialsFile(string sourcePath)
+    {
+        ArgumentNullException.ThrowIfNull(sourcePath);
+        var sourceFullPath = Path.GetFullPath(sourcePath);
+        if (!File.Exists(sourceFullPath))
+        {
+            throw new FileNotFoundException($"Credentials file not found: '{sourcePath}'.", sourceFullPath);
+        }
+
+        var destinationFullPath = Path.GetFullPath(CredentialsPath);
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (string.Equals(sourceFullPath, destinationFullPath, comparison))
+        {
+            return;
+        }
+
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(File.ReadAllText(sourceFullPath));
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidOperationException("Credentials file is not valid JSON.", ex);
+        }
+
+        using (document)
+        {
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !(root.TryGetProperty("installed", out _) || root.TryGetProperty("web", out _)))
+            {
+                throw new InvalidOperationException(
+                    "Credentials file is not a Google OAuth client secrets JSON (missing 'installed' object).");
+            }
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(destinationFullPath)!);
+        File.Copy(sourceFullPath, destinationFullPath, overwrite: true);
+    }
 
     public async Task<DriveService> CreateServiceAsync(CancellationToken cancellationToken = default)
     {
