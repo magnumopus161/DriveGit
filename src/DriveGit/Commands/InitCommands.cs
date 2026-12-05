@@ -1,3 +1,4 @@
+using DriveGit.Core;
 using Spectre.Console;
 
 namespace DriveGit.Commands;
@@ -23,9 +24,7 @@ public static class InitCommands
             Directory.CreateDirectory(Path.Combine(driveGitDir, "commits"));
             Directory.CreateDirectory(Path.Combine(driveGitDir, "refs", "branches"));
 
-            File.WriteAllText(
-                Path.Combine(driveGitDir, "config.json"),
-                "{\"version\":1,\"defaultBranch\":\"main\"}" + Environment.NewLine);
+            new RepositoryConfig().Save(driveGitDir);
             File.WriteAllText(
                 Path.Combine(driveGitDir, "HEAD"),
                 "main" + Environment.NewLine);

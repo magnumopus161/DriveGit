@@ -9,4 +9,6 @@ app.Add("save", SaveCommands.Save);
 app.Add("history", HistoryCommands.History);
 app.Add("restore", RestoreCommands.Restore);
 app.Add("diff", DiffCommands.Diff);
+app.Add("sync", SyncCommands.Sync);
+app.Add("update", UpdateCommands.Update);
 await app.RunAsync(args);
