@@ -24,29 +24,49 @@ public sealed class SnapshotService
         var root = Path.GetFullPath(repositoryDirectory);
         var driveGitDir = Path.Combine(root, ".drivegit");
 
-        var branch = File.ReadAllText(Path.Combine(driveGitDir, "HEAD")).Trim();
-        if (string.IsNullOrWhiteSpace(branch))
-        {
-            throw new InvalidOperationException("HEAD does not contain a branch name.");
-        }
-
-        var refPath = Path.Combine(driveGitDir, "refs", "branches", branch);
-        string? parent = File.Exists(refPath) ? File.ReadAllText(refPath).Trim() : null;
-        if (string.IsNullOrWhiteSpace(parent))
-        {
-            parent = null;
-        }
-
-        var timestamp = DateTimeOffset.UtcNow;
-        var effectiveMessage = string.IsNullOrWhiteSpace(message)
-            ? $"Snapshot {timestamp:yyyy-MM-dd HH:mm:ss} UTC"
-            : message;
+        var branch = ReadBranch(driveGitDir);
+        var parent = ReadParent(driveGitDir, branch);
 
         var entries = new Dictionary<string, string>();
         foreach (var (relativePath, fullPath) in EnumerateWorkingFiles(root))
         {
             entries[relativePath] = _store.Store(File.ReadAllBytes(fullPath));
         }
+
+        return WriteCommit(driveGitDir, branch, parent, message, entries);
+    }
+
+    /// <summary>Create a commit from the entries currently staged in the index.</summary>
+    public CommitManifest CommitStaged(string repositoryDirectory, string message)
+    {
+        ArgumentNullException.ThrowIfNull(repositoryDirectory);
+        var root = Path.GetFullPath(repositoryDirectory);
+        var driveGitDir = Path.Combine(root, ".drivegit");
+        var branch = ReadBranch(driveGitDir);
+        var parent = ReadParent(driveGitDir, branch);
+        var index = RepositoryIndex.Load(driveGitDir);
+        if (index.Staged.Count == 0)
+        {
+            throw new InvalidOperationException("Nothing staged to commit. Run 'drivegit add' first.");
+        }
+
+        var entries = new Dictionary<string, string>(
+            index.Staged.OrderBy(kv => kv.Key, StringComparer.Ordinal),
+            StringComparer.Ordinal);
+        return WriteCommit(driveGitDir, branch, parent, message, entries);
+    }
+
+    private CommitManifest WriteCommit(
+        string driveGitDir,
+        string branch,
+        string? parent,
+        string message,
+        IReadOnlyDictionary<string, string> entries)
+    {
+        var timestamp = DateTimeOffset.UtcNow;
+        var effectiveMessage = string.IsNullOrWhiteSpace(message)
+            ? $"Snapshot {timestamp:yyyy-MM-dd HH:mm:ss} UTC"
+            : message;
 
         var canonical = JsonSerializer.Serialize(new { parent, branch, timestamp, message = effectiveMessage, entries });
         var id = ObjectStore.ComputeHash(Encoding.UTF8.GetBytes(canonical));
@@ -58,13 +78,35 @@ public sealed class SnapshotService
             Path.Combine(commitsDir, id + ".json"),
             JsonSerializer.Serialize(new { id, parent, branch, timestamp, message = effectiveMessage, entries }) + Environment.NewLine);
 
+        var refPath = Path.Combine(driveGitDir, "refs", "branches", branch);
         Directory.CreateDirectory(Path.GetDirectoryName(refPath)!);
         File.WriteAllText(refPath, id + Environment.NewLine);
-        File.WriteAllText(
-            Path.Combine(driveGitDir, "index.json"),
-            JsonSerializer.Serialize(new { branch, head = id, entries }) + Environment.NewLine);
+        new RepositoryIndex(branch, id, entries).Save(driveGitDir);
 
         return manifest;
+    }
+
+    private static string ReadBranch(string driveGitDir)
+    {
+        var branch = File.ReadAllText(Path.Combine(driveGitDir, "HEAD")).Trim();
+        if (string.IsNullOrWhiteSpace(branch))
+        {
+            throw new InvalidOperationException("HEAD does not contain a branch name.");
+        }
+
+        return branch;
+    }
+
+    private static string? ReadParent(string driveGitDir, string branch)
+    {
+        var refPath = Path.Combine(driveGitDir, "refs", "branches", branch);
+        if (!File.Exists(refPath))
+        {
+            return null;
+        }
+
+        var value = File.ReadAllText(refPath).Trim();
+        return string.IsNullOrWhiteSpace(value) ? null : value;
     }
 
     internal static IEnumerable<(string RelativePath, string FullPath)> EnumerateWorkingFiles(string root)

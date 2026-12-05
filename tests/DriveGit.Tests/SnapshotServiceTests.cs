@@ -37,7 +37,7 @@ public class SnapshotServiceTests
 
             using var indexDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, ".drivegit", "index.json")));
             Assert.Equal(manifest.Id, indexDoc.RootElement.GetProperty("head").GetString());
-            Assert.Equal(2, indexDoc.RootElement.GetProperty("entries").EnumerateObject().Count());
+            Assert.Equal(2, indexDoc.RootElement.GetProperty("staged").EnumerateObject().Count());
         }
         finally
         {
