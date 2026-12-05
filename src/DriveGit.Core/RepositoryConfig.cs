@@ -13,9 +13,39 @@ public sealed record RepositoryConfig(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [property: JsonPropertyName("remoteFolderId")] string? RemoteFolderId = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [property: JsonPropertyName("remoteFolderName")] string? RemoteFolderName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [property: JsonPropertyName("localRemotePath")] string? LocalRemotePath = null)
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
+
+    /// <summary>Return a copy with this remote configured and the other remote fields cleared.</summary>
+    public RepositoryConfig WithRemote(RemoteUrl remote)
+    {
+        ArgumentNullException.ThrowIfNull(remote);
+        return remote.Kind switch
+        {
+            RemoteKind.Local => this with
+            {
+                LocalRemotePath = remote.Value,
+                RemoteFolderId = null,
+                RemoteFolderName = null,
+            },
+            RemoteKind.DriveName => this with
+            {
+                LocalRemotePath = null,
+                RemoteFolderId = null,
+                RemoteFolderName = remote.Value,
+            },
+            RemoteKind.DriveId => this with
+            {
+                LocalRemotePath = null,
+                RemoteFolderId = remote.Value,
+                RemoteFolderName = null,
+            },
+            _ => throw new ArgumentOutOfRangeException(nameof(remote), remote.Kind, "Unknown remote kind."),
+        };
+    }
 
     public static RepositoryConfig Load(string driveGitDir)
     {

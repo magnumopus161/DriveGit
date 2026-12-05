@@ -27,6 +27,7 @@ public class RepositoryConfigTests
                 Version: 1,
                 DefaultBranch: "main",
                 RemoteFolderId: "folder-123",
+                RemoteFolderName: "Repo.drivegit",
                 LocalRemotePath: @"C:\remote\folder");
 
             expected.Save(driveGitDir);
@@ -55,6 +56,7 @@ public class RepositoryConfigTests
             Assert.Contains("\"version\":1", json);
             Assert.Contains("\"defaultBranch\":\"main\"", json);
             Assert.DoesNotContain("remoteFolderId", json);
+            Assert.DoesNotContain("remoteFolderName", json);
             Assert.DoesNotContain("localRemotePath", json);
         }
         finally
