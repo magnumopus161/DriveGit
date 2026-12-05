@@ -13,3 +13,8 @@ token.yaml
 
 # Agent session state
 .omo/
+
+# Website
+node_modules/
+website/dist/
+website/.astro/

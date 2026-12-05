@@ -1,0 +1,32 @@
+---
+title: DriveGit
+description: Version control without the Git headache - local history synced through Google Drive.
+template: splash
+hero:
+  tagline: Version control without the Git headache. Your code is versioned locally and synced through Google Drive - no Git server, no GitHub account required.
+  actions:
+    - text: Read the guide
+      link: guide/
+      icon: right-arrow
+    - text: View on GitHub
+      link: https://github.com/magnumopus161/DriveGit
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+<CardGrid>
+  <Card title="Versioned locally" icon="pencil">
+    Every commit lives in <code>.drivegit/</code> on your machine - full history, no server.
+  </Card>
+  <Card title="Synced through Drive" icon="rocket">
+    Push and pull through your own Google Drive folder. No Git hosting needed.
+  </Card>
+  <Card title="Files stay visible" icon="document">
+    Your project files remain normal files in Drive, readable outside DriveGit.
+  </Card>
+  <Card title="Git-style commands" icon="star">
+    <code>add</code>, <code>commit</code>, <code>status</code>, <code>push</code>, <code>pull</code>, <code>remote</code> - a familiar workflow.
+  </Card>
+</CardGrid>

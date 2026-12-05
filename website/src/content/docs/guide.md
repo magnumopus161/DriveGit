@@ -1,4 +1,7 @@
-# DriveGit User Guide
+---
+title: User Guide
+description: Build, set up, and use DriveGit.
+---
 
 DriveGit is version control without the Git headache: your code is versioned
 locally and synced through **Google Drive**, so there is no Git server, no
