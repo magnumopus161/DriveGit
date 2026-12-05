@@ -1,0 +1,173 @@
+# Manual Test: Phase 2 Google Setup (Real Flow)
+
+Self-test DriveGit's Google Drive setup with your own Google account.
+No environment overrides and no fake files are used in this guide.
+
+## Prerequisites
+
+- Windows PowerShell.
+- The built executable from this repo.
+- Internet access and a Google account.
+
+```powershell
+cd C:\Users\nguye\Desktop\DriveGit
+dotnet build DriveGit.slnx
+
+$dg = "C:\Users\nguye\Desktop\DriveGit\src\DriveGit\bin\Debug\net10.0\DriveGit.exe"
+Remove-Item Env:DRIVEGIT_CREDENTIALS -ErrorAction SilentlyContinue
+Remove-Item Env:DRIVEGIT_NO_BROWSER -ErrorAction SilentlyContinue
+& $dg setup --help
+```
+
+Expected: help lists `-f, --credentials-file` and `--open`.
+
+## Part 0 (optional): isolate previously downloaded files
+
+If a `client_secret*.json` file from an earlier session is already in your
+Downloads folder, `drivegit setup` will install it automatically and skip
+the wizard in Part 1. That is correct behavior. To exercise the wizard,
+move those files aside first and move them back (or delete them) after
+Part 2 succeeds:
+
+```powershell
+$backup = "$env:USERPROFILE\Desktop\drivegit-creds-backup"
+New-Item -ItemType Directory -Force -Path $backup | Out-Null
+Get-ChildItem -LiteralPath "$env:USERPROFILE\Downloads" -Filter "client_secret*.json" -File |
+    Move-Item -Destination $backup
+```
+
+## Part 1: run the setup wizard with a real browser
+
+```powershell
+& $dg setup --open
+```
+
+Four Google pages open one at a time. After finishing each page, press
+**Enter** in the terminal to continue:
+
+| Step | Page that opens | What to do |
+|---|---|---|
+| 1/4 | Create a Google Cloud project | Sign in, create or select a project (any name), make sure it is selected at the top |
+| 2/4 | Google Drive API library | Click **Enable** |
+| 3/4 | Google Auth Platform | App name `DriveGit`, your email as support/contact; Audience **External**; add your own email as a **test user** if the app stays in Testing |
+| 4/4 | Create OAuth client | **Create client** -> Application type **Desktop app** -> **Create** -> **Download JSON** |
+
+Expected at the end of the wizard: exit code `1` with steps 5-6 printed.
+This is correct — installation happens in Part 2.
+
+## Part 2: auto-detect and install the downloaded JSON
+
+```powershell
+& $dg setup
+Write-Output "Exit code: $LASTEXITCODE"
+Test-Path -LiteralPath "$env:LOCALAPPDATA\DriveGit\credentials.json"
+```
+
+Expected:
+
+```text
+Detected downloaded credentials at ...\Downloads\client_secret_....json
+and installed them at ...\AppData\Local\DriveGit\credentials.json
+Exit code: 0
+```
+
+The `Test-Path` check prints `True`. Do not print or share the contents
+of `credentials.json` — it contains your OAuth client secret.
+
+Fallback if auto-detection does not find the file:
+
+```powershell
+Get-ChildItem -LiteralPath "$env:USERPROFILE\Downloads" -Filter "client_secret*.json" -File
+& $dg setup --credentials-file "<full-path-to-the-downloaded-json>"
+```
+
+## Part 3: first sync (OAuth consent happens here)
+
+```powershell
+$a = "C:\Users\nguye\Desktop\DriveGit-Phase2-Test-A"
+New-Item -ItemType Directory -Force -Path "$a\sub" | Out-Null
+Set-Content -LiteralPath "$a\hello.txt" -Value "hello drive" -NoNewline
+Set-Content -LiteralPath "$a\sub\notes.txt" -Value "first snapshot" -NoNewline
+
+& $dg init --path $a
+& $dg save --path $a -m "first snapshot"
+& $dg sync --path $a
+Write-Output "Exit code: $LASTEXITCODE"
+```
+
+Expected on first sync: your browser opens the Google sign-in/consent
+screen. Sign in with the same Google account and click **Allow**. (A
+"not verified" style warning may appear while your app is in Testing —
+that is expected for your own unpublished app.) Then:
+
+```text
+Synced to remote: N uploaded, 0 skipped
+Exit code: 0
+```
+
+Verify the remote setup:
+
+```powershell
+Get-Content -LiteralPath "$a\.drivegit\config.json"
+```
+
+Expected: JSON now contains a `remoteFolderId` value. In
+<https://drive.google.com>, open the folder named like the test folder
+with a `.drivegit` suffix and confirm `objects/`, `commits/`, `refs/`
+and `index.json` are visible.
+
+Second sync must be a no-op:
+
+```powershell
+& $dg sync --path $a
+```
+
+Expected: `Synced to remote: 0 uploaded, N skipped`.
+
+## Part 4: fresh clone — update, history, restore
+
+```powershell
+$b = "C:\Users\nguye\Desktop\DriveGit-Phase2-Test-B"
+& $dg init --path $b
+& $dg update --path $b
+Test-Path -LiteralPath "$b\hello.txt"
+& $dg history --path $b
+```
+
+Expected: update downloads metadata only, so `hello.txt` does **not**
+exist yet (`False`), and history shows the `first snapshot` commit.
+
+Now restore it and verify the working tree:
+
+```powershell
+$short = (& $dg history --path $b | Select-String -Pattern '\b[0-9a-f]{8}\b' |
+    Select-Object -First 1).Matches[0].Value
+& $dg restore $short --path $b
+Get-Content -LiteralPath "$b\hello.txt" -Raw
+Get-Content -LiteralPath "$b\sub\notes.txt" -Raw
+```
+
+Expected: `Restored snapshot ... (2 files)`, then `hello drive` and
+`first snapshot`.
+
+## Troubleshooting
+
+| Symptom | Meaning / fix |
+|---|---|
+| `setup --open` installs immediately without opening pages | A previous download in Downloads was auto-detected — expected; see Part 0 to exercise the wizard |
+| Browser does not open | Copy the printed link manually; the steps work in any browser |
+| Consent says the app/user is blocked | Add your email under Google Auth Platform -> Audience -> Test users |
+| `redirect_uri_mismatch` during sync sign-in | The OAuth client was not created as **Desktop app**; create a new one as Desktop app and reinstall it with `drivegit setup --credentials-file <path>` |
+| Downloaded file not detected | Check the name matches `client_secret*.json` in Downloads, or pass `--credentials-file` explicitly |
+| Asked to sign in again after about a week | Expected while the app is in Testing (7-day refresh-token limit); just run `drivegit sync` and consent again, or publish the app in Google Auth Platform later |
+
+## Cleanup
+
+```powershell
+Remove-Item -Recurse -Force -LiteralPath $a
+Remove-Item -Recurse -Force -LiteralPath $b
+```
+
+Delete the Part 0 backup folder only after Part 3 succeeded.
+Do **not** delete `%LOCALAPPDATA%\DriveGit\` unless you intend to reset
+credentials and cached sign-in tokens completely.
